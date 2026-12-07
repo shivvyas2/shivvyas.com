@@ -29,7 +29,7 @@ const cinemahud: AppLegal = {
       title: "Privacy Policy",
       summary:
         "CinemaHUD collects no personal data. It talks only to your camera or your own Mac on the local network, and everything it saves stays on your device.",
-      effective: "November 25, 2026",
+      effective: "December 3, 2026",
       sections: [
         {
           heading: "Who we are",
@@ -53,6 +53,7 @@ const cinemahud: AppLegal = {
           heading: "Photos, video and audio",
           body: [
             "Images the camera hands over during a session are saved on your device: on iPhone and iPad in the app's own folder (visible in the Files app under CinemaHUD), on the Mac in Pictures › CinemaHUD. They stay there until you delete them. On iPhone and iPad, JPEGs are also added to your photo library if you allow it; you can turn that off in Settings. The app can only add to the library, never read it. Blur, exposure and grain are measured on your device. Export hands a photo to the app you pick in the share menu. The app does not upload anything.",
+            "When you choose to shoot with your iPhone or iPad's own camera, iOS asks for Camera permission. The picture is processed on the device, kept in the app's own folder and, if you allow it, added to your photo library. CinemaHUD does not upload it.",
             "On the Mac, if you choose to record from an audio interface, the app asks for microphone access and writes the audio to files on your Mac. Audio is never transmitted.",
           ],
         },
