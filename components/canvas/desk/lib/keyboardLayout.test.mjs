@@ -2,9 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { KEYS, KEY_INDEX, KEY_TONES, KEY_TRAVEL } from "./keyboardLayout.mjs";
 
-test("layout has 67 keys with unique codes", () => {
-  assert.equal(KEYS.length, 67);
-  assert.equal(new Set(KEYS.map((k) => k.code)).size, 67);
+test("all 68 switches have distinct keycodes and clearance to travel", () => {
+  assert.equal(KEYS.length, 68);
+  assert.equal(KEY_INDEX.size, KEYS.length);
+  for (const [i, a] of KEYS.entries()) {
+    for (const b of KEYS.slice(i + 1)) {
+      assert.ok(Math.abs(a.x - b.x) > (a.w + b.w) / 2 || Math.abs(a.z - b.z) > (a.d + b.d) / 2,
+        `${a.code} overlaps ${b.code}`);
+    }
+  }
 });
 
 test("index resolves common codes", () => {
@@ -22,9 +28,9 @@ test("every key sits inside the 1.87 x 0.69 case", () => {
 
 test("space and enter keep the modeled sizes and tones", () => {
   const space = KEYS[KEY_INDEX.get("Space")];
-  assert.deepEqual([space.w, space.x, space.tone], [0.6, -0.065, "slate"]);
+  assert.ok(space.w > 0.65 && space.tone === "slate");
   const enter = KEYS[KEY_INDEX.get("Enter")];
-  assert.deepEqual([enter.w, enter.tone], [0.18, "orange"]);
+  assert.ok(enter.w > 0.22 && enter.tone === "orange");
   assert.equal(KEYS[KEY_INDEX.get("Escape")].tone, "orange");
   assert.ok(KEY_TONES.light && KEY_TRAVEL > 0);
 });

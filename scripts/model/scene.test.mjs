@@ -42,6 +42,12 @@ test("scene.glb is small and exposes the interactive hierarchy", async () => {
   assert.ok(minX > 0.85, `audio interface starts at x=${minX}`);
   // Runtime canvases find the screens by material name; dedup must not merge them.
   const names = doc.getRoot().listMaterials().map((m) => m.getName());
+  for (const name of ["Cognac desk mat", "Warm walnut desktop", "Walnut end grain", "Etched trackpad glass"]) {
+    assert.ok(names.includes(name), `missing runtime surface ${name}`);
+  }
+  const grille = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives())
+    .find((p) => p.getMaterial()?.getName() === "Woven nickel");
+  assert.ok(grille?.getAttribute("TEXCOORD_0"), "the microphone weave needs its cylindrical UVs after compression");
   for (const [name, vertices] of [["Monitor screens", 8], ["Laptop screen", 4], ["Laptop keyboard", 4]]) {
     assert.ok(names.includes(name), `material ${name}`);
     const surfaces = doc.getRoot().listMeshes().flatMap((mesh) => mesh.listPrimitives())

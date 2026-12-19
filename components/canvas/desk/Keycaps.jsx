@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal, useFrame, useThree } from "@react-three/fiber";
 import { CanvasTexture, Color, InstancedBufferAttribute, Object3D, PlaneGeometry, SRGBColorSpace } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -17,7 +17,7 @@ const TONES = Object.fromEntries(Object.entries(KEY_TONES).map(([k, v]) => [k, n
 const LEGEND_KEYS = KEYS.flatMap((k, i) => (legendFor(k.code) ? [i] : []));
 const LEGEND_OF = new Map(LEGEND_KEYS.map((keyIndex, j) => [keyIndex, j]));
 // Legend ink per cap colour, like Keychron's dye-sub sets.
-const INK = { light: new Color("#262b2d"), slate: new Color("#eef1ef"), orange: new Color("#ffffff") };
+const INK = { light: new Color("#f1f2ec"), slate: new Color("#eef1ef"), orange: new Color("#392015") };
 
 // All legends in one atlas (white on transparent, tinted per instance); each
 // instance reads its own cell through the `aCell` attribute.
@@ -39,11 +39,11 @@ function legendAtlas() {
     const y = Math.floor(j / COLS) * CELL;
     if (kind === "letter") {
       g.textAlign = "center";
-      g.font = `500 58px ${SANS}`;
+      g.font = `bold 72px ${SANS}`;
       g.fillText(text[0], x + CELL / 2, y + CELL / 2 + 2);
     } else if (kind === "pair") {
       g.textAlign = "center";
-      g.font = `500 40px ${SANS}`;
+      g.font = `bold 48px ${SANS}`;
       g.fillText(text[0], x + CELL / 2, y + 38);
       g.fillText(text[1], x + CELL / 2, y + 88);
     } else if (kind === "arrow") {
@@ -60,6 +60,21 @@ function legendAtlas() {
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 8;
   return texture;
+}
+
+// Shape a single blank for the entire instanced board. Narrow the shoulders
+// and cut a shallow cylindrical dish across the top of each cap.
+function sculptedCap() {
+  const geometry = new RoundedBoxGeometry(1, 1, 1, 2, 0.14);
+  const p = geometry.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const taper = 1 - 0.15 * (y + 0.5);
+    const dish = Math.max(0, 1 - 5 * x * x) * Math.max(0, y) * 0.12;
+    p.setXYZ(i, x * taper, y - dish, z * taper);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 function legendGeometryWithCells() {
@@ -87,6 +102,7 @@ export default function Keycaps({ anchor }) {
   const caps = useRef(null);
   const legends = useRef(null);
   const hovered = useRef(false);
+  const [highlight, setHighlight] = useState(false);
   const pressedAt = useRef(new Float64Array(KEYS.length).fill(-1));
   const invalidate = useThree((s) => s.invalidate);
   const gl = useThree((s) => s.gl);
@@ -94,8 +110,9 @@ export default function Keycaps({ anchor }) {
   const releaseHover = useCallback(() => {
     if (hovered.current && gl.domElement.style.cursor === "pointer") gl.domElement.style.cursor = "";
     hovered.current = false;
+    setHighlight(false);
   }, [gl]);
-  const capGeometry = useMemo(() => new RoundedBoxGeometry(1, 1, 1, 2, 0.12), []);
+  const capGeometry = useMemo(sculptedCap, []);
   const legendGeometry = useMemo(() => legendGeometryWithCells(), []);
   const atlas = useMemo(() => legendAtlas(), []);
 
@@ -117,8 +134,8 @@ export default function Keycaps({ anchor }) {
     const j = LEGEND_OF.get(i);
     if (j === undefined) return;
     // A square legend on the cap top; wide keys keep it at their left end.
-    const size = Math.min(k.w, k.d) - 0.018;
-    dummy.position.set(k.x - k.w / 2 + 0.009 + size / 2, k.y + k.h / 2 + 0.0012 - drop, k.z);
+    const size = k.d * 0.78;
+    dummy.position.set(k.x - (k.w - k.d) * 0.34, k.y + k.h / 2 + 0.0012 - drop, k.z);
     dummy.scale.set(size, 1, size);
     dummy.updateMatrix();
     legends.current.setMatrixAt(j, dummy.matrix);
@@ -179,13 +196,14 @@ export default function Keycaps({ anchor }) {
           if (!enabled || gl.domElement.style.cursor === "grabbing") return;
           event.stopPropagation();
           hovered.current = true;
+          setHighlight(true);
           gl.domElement.style.cursor = "pointer";
         }}
         onPointerOut={releaseHover}
       >
         <meshStandardMaterial roughness={0.63} />
       </instancedMesh>
-      <ObjectCue position={[KEYS[0].x, KEYS[0].y + KEYS[0].h / 2 + 0.035, KEYS[0].z]} delay={0.6} />
+      <ObjectCue position={[0, 0.16, 0.37]} label="try typing" hovered={highlight} />
       <instancedMesh
         ref={legends}
         args={[legendGeometry, undefined, LEGEND_KEYS.length]}

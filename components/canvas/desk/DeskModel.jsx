@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useGLTF } from "@react-three/drei";
+import { ContactShadows, useGLTF } from "@react-three/drei";
 import { Box3 } from "three";
 import CameraDirector from "./CameraDirector";
 import Keycaps from "./Keycaps";
 import { FixedLegs, LiftingParts, useStandingDesk } from "./StandingDesk";
 import { heroFramingBounds } from "./lib/standingDesk.mjs";
 import { applyMonitorScreens } from "./interactions/monitorScreens";
+import { finishSurfaces } from "./surfaces";
 import { dispatchDesk, useDesk } from "./useDesk";
 import { springStep } from "./lib/deskMath.mjs";
 import { AffordanceContext, DeskEntryCue } from "./DeskAffordances";
@@ -19,8 +20,8 @@ export default function DeskModel({ isMobile, active, onHoverDesk, children }) {
   const { scene, nodes } = useGLTF(MODEL_URL);
   const drift = useRef(null);
   const rim = useRef(null);
-  const hover = useRef({ on: false, spring: { value: 0, velocity: 0 } });
   const [hovered, setHovered] = useState(false);
+  const hover = useRef({ on: false, spring: { value: 0, velocity: 0 } });
   const mode = useDesk((s) => s.mode);
   const transitioning = useDesk((s) => s.transitioning);
   const drifting = active && mode === "hero";
@@ -34,7 +35,7 @@ export default function DeskModel({ isMobile, active, onHoverDesk, children }) {
     event?.stopPropagation();
     hover.current.on = true;
     setHovered(true);
-    gl.domElement.style.cursor = "pointer";
+    gl.domElement.style.cursor = "zoom-in";
     onHoverDesk?.();
     invalidate();
   };
@@ -42,14 +43,14 @@ export default function DeskModel({ isMobile, active, onHoverDesk, children }) {
     const ownedCursor = hover.current.on;
     hover.current.on = false;
     setHovered(false);
-    if (ownedCursor && gl.domElement.style.cursor === "pointer") gl.domElement.style.cursor = "";
+    if (ownedCursor && gl.domElement.style.cursor === "zoom-in") gl.domElement.style.cursor = "";
     invalidate();
   };
 
   useEffect(() => {
     hover.current.on = false;
     setHovered(false);
-    if (gl.domElement.style.cursor === "pointer") gl.domElement.style.cursor = "";
+    gl.domElement.style.cursor = "";
   }, [mode, isMobile, gl]);
 
   useEffect(() => {
@@ -61,24 +62,25 @@ export default function DeskModel({ isMobile, active, onHoverDesk, children }) {
     });
   }, [scene]);
 
-  // Left monitor: Cursor with the desk's own source. Right: Xcode split with
-  // the iOS Simulator running Life OS. Laptop: Cursor running the build.
+  useEffect(() => finishSurfaces(scene), [scene]);
+
+  // Manhattan on the left, Life OS on the right and the build on the laptop.
   const screens = useRef(null);
   useEffect(() => {
-    screens.current = applyMonitorScreens(scene, invalidate);
+    screens.current = applyMonitorScreens(scene, invalidate, isMobile);
     invalidate();
     return () => screens.current?.dispose();
-  }, [scene, invalidate]);
+  }, [scene, invalidate, isMobile]);
 
   // The laptop terminal replays the site build while the desk is on screen.
   useEffect(() => {
-    if (!active) return undefined;
+    if (!active || mode !== "hero") return undefined;
     const timer = window.setInterval(() => {
       if (document.hidden) return;
       if (screens.current?.tick()) invalidate();
     }, 110);
     return () => window.clearInterval(timer);
-  }, [active, invalidate]);
+  }, [active, mode, invalidate]);
 
   const bounds = useMemo(() => {
     scene.updateWorldMatrix(true, true);
@@ -103,7 +105,8 @@ export default function DeskModel({ isMobile, active, onHoverDesk, children }) {
       stiffness: 60,
       damping: 15.5,
     });
-    if (rim.current) rim.current.intensity = h.spring.value * 2.5;
+    if (rim.current) rim.current.intensity = h.spring.value * 1.65;
+    if (drift.current) drift.current.scale.setScalar(1 + 0.024 * h.spring.value);
     if (busy || Math.abs(h.spring.velocity) > 1e-3) state.invalidate();
   });
 
@@ -126,6 +129,16 @@ export default function DeskModel({ isMobile, active, onHoverDesk, children }) {
         {/* Everything on and under the worktop rises with the standing desk. */}
         <group ref={lift}>
           <primitive object={scene} />
+          {/* Bake once in the hero. In desk view the shadow follows moving props. */}
+          <ContactShadows
+            position={[0, 0.029, 0]}
+            scale={[7.12, 3.02]}
+            resolution={isMobile ? 256 : 512}
+            opacity={0.78}
+            blur={1.7}
+            far={0.5}
+            frames={mode === "hero" ? 1 : Infinity}
+          />
           {/* In the hero, the whole setup (monitors, laptop, front lip) opens
               the desk view, not just the flat worktop. */}
           {mode === "hero" && (
@@ -164,7 +177,7 @@ export default function DeskModel({ isMobile, active, onHoverDesk, children }) {
             <planeGeometry args={[7.2, 3.15]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
-          <DeskEntryCue hovered={hovered} onPointerEnter={hoverDesk} onPointerLeave={leaveDesk} />
+          <DeskEntryCue hovered={hovered} />
           {nodes.Interactive_Keyboard && (
             <Keycaps anchor={nodes.Interactive_Keyboard} />
           )}

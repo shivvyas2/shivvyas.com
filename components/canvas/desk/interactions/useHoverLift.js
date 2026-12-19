@@ -24,12 +24,20 @@ export function useHoverLift(object, { lift = 0.03, enabled = true, cursor = "gr
     // GLTFLoader shares one material per glTF material across nodes; clone so
     // tinting this object never tints the static desk parts.
     object.traverse((child) => {
-      if (!child.isMesh) return;
-      child.material = child.material.clone();
-      materials.push(child.material);
+      if (!child.isMesh || !child.material.emissive) return;
+      const original = child.material;
+      const material = original.clone();
+      child.material = material;
+      materials.push({ child, original, material });
     });
     state.current.materials = materials;
     state.current.baseY = object.position.y;
+    return () => {
+      for (const { child, original, material } of materials) {
+        child.material = original;
+        material.dispose();
+      }
+    };
   }, [object]);
 
   useFrame((_, delta) => {
@@ -38,8 +46,8 @@ export function useHoverLift(object, { lift = 0.03, enabled = true, cursor = "gr
     const target = hovered.current && canHover ? 1 : 0;
     s.spring = springStep(s.spring, target, delta, { stiffness: 220, damping: 2 * Math.sqrt(220) });
     if (lift) object.position.y = s.baseY + s.spring.value * lift;
-    for (const material of s.materials)
-      material.emissive?.setRGB(...WARM).multiplyScalar(0.18 * s.spring.value);
+    for (const { material, original } of s.materials)
+      material.emissive.setRGB(...WARM).multiplyScalar(0.036 * s.spring.value).add(original.emissive);
     if (Math.abs(s.spring.value - target) > 1e-3) invalidate();
   });
 

@@ -10,7 +10,7 @@ import { cameraPlan } from "./lib/cameraPlan.mjs";
 export const heroLook = { current: null };
 
 export default function CameraDirector({ bounds, isMobile, diaryAnchor }) {
-  const { camera, size, invalidate } = useThree();
+  const { camera, size, invalidate, get } = useThree();
   const mode = useDesk((s) => s.mode);
   const focus = useDesk((s) => s.diaryFocus);
   const transitioning = useDesk((s) => s.transitioning);
@@ -34,6 +34,9 @@ export default function CameraDirector({ bounds, isMobile, diaryAnchor }) {
 
     if (plan.kind === "snap") {
       look.current = pose.center.clone();
+      // The already mounted orbit controller otherwise aims at the old
+      // viewport's text offset on the next animation frame.
+      if (mode === "hero") get().controls?.target.copy(pose.center);
       apply(pose.position, pose.center, pose.fov, pose.up);
       if (plan.endTransition) dispatchDesk({ type: "transitionEnd" });
       return;
@@ -66,7 +69,7 @@ export default function CameraDirector({ bounds, isMobile, diaryAnchor }) {
     return () => tween.kill();
     // transitioning is read, not a trigger: toggling it must not restart tweens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, focus, bounds, size.width, size.height, isMobile, diaryAnchor, camera, invalidate, heroTextBottom]);
+  }, [mode, focus, bounds, size.width, size.height, isMobile, diaryAnchor, camera, invalidate, heroTextBottom, get]);
 
   return null;
 }

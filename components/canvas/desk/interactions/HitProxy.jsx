@@ -4,7 +4,12 @@ import { Box3, Vector3 } from "three";
 import { ObjectCue } from "../DeskAffordances";
 import { useDesk } from "../useDesk";
 
-const CUE_DELAY = { Interactive_Diary: 0.2, Interactive_Camera: 0.9, Interactive_Mouse: 1.6, Interactive_Mic_Head: 2.3 };
+const CUES = {
+  Interactive_Diary: { label: "open me", diary: true },
+  Interactive_Camera: { label: "pick me up" },
+  Interactive_Mouse: { label: "drag me" },
+  Interactive_Mic_Head: { label: "move me" },
+};
 
 // Pointer target for a GLTF node: an invisible box (three raycasts invisible
 // meshes; nothing is drawn) sized to the node's own merged meshes.
@@ -47,8 +52,8 @@ export default function HitProxy({ node, padding = 0.04, ...handlers }) {
         </mesh>
       )}
       <ObjectCue
-        position={[center.x, center.y + size.y / 2 - padding, center.z]}
-        delay={CUE_DELAY[node.name] ?? 0}
+        position={[center.x, center.y, center.z + size.z / 2]}
+        {...CUES[node.name]}
         hovered={enabled && hovered}
       />
     </group>,

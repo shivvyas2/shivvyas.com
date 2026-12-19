@@ -1,6 +1,7 @@
 import { drawMacbookKeyboard } from "./macbookKeyboard";
 import { BufferAttribute, CanvasTexture, SRGBColorSpace } from "three";
 import { BUILD_LOG, MONITOR_FILES, tokenize } from "../lib/monitorCode.mjs";
+import { CAMERA_PHOTOS } from "../lib/cameraUi.mjs";
 
 // Cursor's default dark theme.
 const C = {
@@ -354,28 +355,52 @@ function drawXcodeSplit(g, ox, file, phoneImage) {
 
 const PHONE_SCREEN = "/images/desk/lifeos-simulator.jpg";
 
-// One canvas, two panes: the left half textures the left monitor and the
-// right half the right one. `onUpdate` fires when the Simulator screenshot
-// arrives and the right pane is redrawn with it.
-export function drawMonitorScreens(onUpdate) {
+// A window reflected in the glass, with the light falling off across the displays.
+function reflection(g, x, width, height) {
+  const sheen = g.createLinearGradient(x, 0, x + width * 0.68, height);
+  sheen.addColorStop(0, "rgba(202,222,255,0.14)");
+  sheen.addColorStop(0.36, "rgba(202,222,255,0.035)");
+  sheen.addColorStop(0.37, "rgba(202,222,255,0.012)");
+  sheen.addColorStop(1, "rgba(0,0,0,0.12)");
+  g.fillStyle = sheen;
+  g.fillRect(x, 0, width, height);
+}
+
+// Both monitors use one texture. Show the editor until the wallpaper is decoded.
+export function drawMonitorScreens(onUpdate, compact) {
   const canvas = document.createElement("canvas");
-  canvas.width = PANE_W * 2;
-  canvas.height = PANE_H;
+  const scale = compact ? 0.5 : 1;
+  canvas.width = PANE_W * 2 * scale;
+  canvas.height = PANE_H * scale;
   const g = canvas.getContext("2d");
+  g.scale(scale, scale);
   drawCursorPane(g, 0, MONITOR_FILES.left);
   drawXcodeSplit(g, PANE_W, MONITOR_FILES.xcode, null);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.flipY = false; // glTF UVs start at the top-left
   texture.anisotropy = 8;
+  const city = new Image();
+  city.decoding = "async";
+  city.onload = () => {
+    g.drawImage(city, 0, 0, PANE_W, PANE_H);
+    reflection(g, 0, PANE_W, PANE_H);
+    texture.needsUpdate = true;
+    onUpdate?.();
+  };
+  city.src = CAMERA_PHOTOS[0];
   const phone = new Image();
   phone.decoding = "async";
   phone.onload = () => {
     drawXcodeSplit(g, PANE_W, MONITOR_FILES.xcode, phone);
+    reflection(g, PANE_W, PANE_W, PANE_H);
     texture.needsUpdate = true;
     onUpdate?.();
   };
   phone.src = PHONE_SCREEN;
+  texture.addEventListener("dispose", () => {
+    city.onload = phone.onload = null;
+  });
   return texture;
 }
 
@@ -399,11 +424,13 @@ function terminalColor(line) {
 
 // The laptop: Cursor with pages/index.tsx open and the integrated terminal
 // running this site's real `npm run build`, replayed on a loop.
-function createLaptopScreen() {
+function createLaptopScreen(compact) {
   const canvas = document.createElement("canvas");
-  canvas.width = LAPTOP_W;
-  canvas.height = LAPTOP_H;
+  const scale = compact ? 0.375 : 0.625;
+  canvas.width = LAPTOP_W * scale;
+  canvas.height = LAPTOP_H * scale;
   const g = canvas.getContext("2d");
+  g.scale(scale, scale);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.flipY = false;
@@ -544,6 +571,7 @@ function createLaptopScreen() {
     g.textAlign = "right";
     g.fillText("Ln 13, Col 8    TypeScript JSX    Cursor Tab", LAPTOP_W - 12, LAPTOP_H - 12);
     g.textAlign = "left";
+    reflection(g, 0, LAPTOP_W, LAPTOP_H);
     texture.needsUpdate = true;
   };
 
@@ -625,18 +653,18 @@ function swapMap(mesh, texture) {
 
 // Swap the model's dark placeholders for the canvases; returns an undo.
 // The laptop's terminal replays the build, so `start`/`stop` drive it.
-export function applyMonitorScreens(scene, onUpdate) {
+export function applyMonitorScreens(scene, onUpdate, compact) {
   const undo = [];
   const monitors = findByMaterial(scene, "Monitor screens");
   if (monitors) {
     if (!monitors.geometry.attributes.uv) quadUvs(monitors.geometry, 2);
-    undo.push(swapMap(monitors, drawMonitorScreens(onUpdate)));
+    undo.push(swapMap(monitors, drawMonitorScreens(onUpdate, compact)));
   }
   const laptop = findByMaterial(scene, "Laptop screen");
   let screen = null;
   if (laptop) {
     if (!laptop.geometry.attributes.uv) quadUvs(laptop.geometry, 1);
-    screen = createLaptopScreen();
+    screen = createLaptopScreen(compact);
     undo.push(swapMap(laptop, screen.texture));
   }
   const keyboard = findByMaterial(scene, "Laptop keyboard");

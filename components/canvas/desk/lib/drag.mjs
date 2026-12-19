@@ -1,4 +1,15 @@
-import { clamp } from "./deskMath.mjs";
+import { clamp, clampToRect } from "./deskMath.mjs";
+
+// Clear area between the keyboard, interface and mug, inset by the shell's
+// footprint. The left edge widens beside the laptop, above the keyboard.
+export function mouseOnMat({ x, z }) {
+  return clampToRect({ x, z }, {
+    minX: z < 0.47 ? 1.1 : 1.24,
+    maxX: 1.72,
+    minZ: 0.24,
+    maxZ: 1.18,
+  });
+}
 
 export function createDrag() {
   let pointer = null;

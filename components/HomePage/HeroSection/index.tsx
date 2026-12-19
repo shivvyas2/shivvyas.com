@@ -31,7 +31,19 @@ export default function HeroSection() {
   const { finishScene, updateSceneProgress } = useSceneLoading();
   const mode = useDesk((s: { mode: string }) => s.mode);
   const spread = useDesk((s: { spread: number }) => s.spread);
+  const mobile = useDesk((s: { mobile: boolean }) => s.mobile);
+  const transitioning = useDesk((s: { transitioning: boolean }) => s.transitioning);
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const lastMode = useRef(mode);
   const inDesk = mode !== "hero";
+  const canEnter = showScene && warm && !mobile && !inDesk && !transitioning;
+
+  useEffect(() => {
+    if (transitioning || lastMode.current === mode) return;
+    lastMode.current = mode;
+    // Let Space and Enter play the keyboard without activating the exit control.
+    (inDesk ? sectionRef : sceneRef).current?.focus({ preventScroll: true });
+  }, [mode, inDesk, transitioning]);
 
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -103,6 +115,7 @@ export default function HeroSection() {
   return (
     <section
       ref={sectionRef}
+      tabIndex={-1}
       className={`${styles.hero} ${inDesk ? styles.inDesk : ""}`}
       aria-labelledby="hero-title"
     >
@@ -112,13 +125,30 @@ export default function HeroSection() {
           <span className="sr-only"> Vyas</span>
         </h1>
         <p>
-          I&apos;m a <span>Founding Engineer</span> from New York, currently
-          building at <span>Contextual Intelligence</span>.
+          I&apos;m a <span>Founding Engineer</span> from New York, currently building at{" "}
+          <span>Contextual Intelligence</span>.
         </p>
       </div>
-      <div className={`${styles.background} ${warm ? styles.warm : ""}`}>
+      <div
+        ref={sceneRef}
+        className={`${styles.background} ${warm ? styles.warm : ""}`}
+        role={canEnter ? "group" : undefined}
+        aria-label={canEnter ? "3D workspace. Press Enter or Space for the overhead view." : undefined}
+        aria-keyshortcuts={canEnter ? "Enter Space" : undefined}
+        tabIndex={canEnter ? 0 : undefined}
+        onKeyDown={(event) => {
+          if (!canEnter || event.repeat || (event.key !== "Enter" && event.key !== " ")) return;
+          event.preventDefault();
+          dispatchDesk({ type: "enterDesk" });
+        }}
+      >
         {showScene && (
-          <SceneBoundary onError={finishScene}>
+          <SceneBoundary
+            onError={() => {
+              setWarm(false);
+              finishScene();
+            }}
+          >
             <DeskCanvas onReady={finishScene} onProgress={updateSceneProgress} onWarm={onWarm} active={active} />
           </SceneBoundary>
         )}
@@ -128,10 +158,14 @@ export default function HeroSection() {
         <button
           type="button"
           className={styles.deskExit}
-          aria-label={mode === "diary" ? "Close the diary" : mode === "camera" ? "Put the camera down" : "Leave the desk"}
+          disabled={transitioning}
+          title={mode === "desk" ? "Leave the desk (Esc)" : "Back to desk (Esc)"}
+          aria-label={
+            mode === "diary" ? "Close the diary" : mode === "camera" ? "Put the camera down" : "Leave the desk"
+          }
           onClick={() => dispatchDesk({ type: "escape" })}
         >
-          <X size={18} strokeWidth={2} aria-hidden="true" />
+          <X size={21} strokeWidth={1.6} aria-hidden="true" />
         </button>
       )}
       <p className={styles.srOnly} aria-live="polite">
@@ -139,7 +173,7 @@ export default function HeroSection() {
           ? `Diary, pages ${spread * 2 + 1} and ${spread * 2 + 2} of ${PAGES.length}. ${spreadText(spread)}`
           : ANNOUNCE[mode]}
       </p>
-      {mode === "desk" && (
+      {!transitioning && mode === "desk" && (
         <>
           <button type="button" className={styles.srFocusable} onClick={() => dispatchDesk({ type: "openDiary" })}>
             Open Shiv&apos;s diary
@@ -149,12 +183,12 @@ export default function HeroSection() {
           </button>
         </>
       )}
-      {mode === "camera" && (
+      {!transitioning && mode === "camera" && (
         <a className={styles.srFocusable} href={PHOTO_URL} target="_blank" rel="noopener noreferrer">
           Open Shiv&apos;s photography site
         </a>
       )}
-      {mode === "diary" && (
+      {!transitioning && mode === "diary" && (
         <>
           <button type="button" className={styles.srFocusable} onClick={() => dispatchDesk({ type: "prevPage" })}>
             Previous page
@@ -167,6 +201,7 @@ export default function HeroSection() {
       <button
         type="button"
         aria-label="Scroll to about section"
+        disabled={inDesk}
         className={styles.scrollDown}
         onClick={() => {
           document.getElementById("about")?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });

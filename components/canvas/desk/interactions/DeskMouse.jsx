@@ -2,14 +2,13 @@ import { useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Plane, Vector3 } from "three";
 import { useDesk } from "../useDesk";
-import { clampToRect, springStep } from "../lib/deskMath.mjs";
-import { tiltTarget } from "../lib/drag.mjs";
+import { springStep } from "../lib/deskMath.mjs";
+import { mouseOnMat, tiltTarget } from "../lib/drag.mjs";
 import { useHoverLift } from "./useHoverLift";
 import { useDeskDrag } from "./useDeskDrag";
 import HitProxy from "./HitProxy";
 import { deskAudio } from "./deskAudio";
 
-const BOUNDS = { minX: -2.25, maxX: 2.65, minZ: -0.15, maxZ: 1.38 };
 const FOLLOW = { stiffness: 300, damping: 2 * Math.sqrt(300) };
 const WOBBLE = { stiffness: 180, damping: 9 };
 
@@ -18,10 +17,8 @@ export default function DeskMouse({ node }) {
   const invalidate = useThree((s) => s.invalidate);
   const hover = useHoverLift(node, { enabled, cursor: "grab" });
   const hit = useMemo(() => new Vector3(), []);
-  const plane = useMemo(() => {
-    const world = node.getWorldPosition(new Vector3());
-    return new Plane(new Vector3(0, 1, 0), -world.y);
-  }, [node]);
+  const plane = useMemo(() => new Plane(new Vector3(0, 1, 0)), []);
+  const offset = useMemo(() => new Vector3(), []);
   const sim = useRef({
     x: { value: node.position.x, velocity: 0 },
     z: { value: node.position.z, velocity: 0 },
@@ -30,17 +27,24 @@ export default function DeskMouse({ node }) {
     target: { x: node.position.x, z: node.position.z },
     base: node.rotation.clone(),
     dragging: false,
+    needsOffset: false,
   });
 
   const { onPointerDown } = useDeskDrag({
     enabled,
     onStart: () => {
       sim.current.dragging = true;
+      plane.constant = -node.getWorldPosition(hit).y;
+      sim.current.needsOffset = true;
     },
     onMove: (ray) => {
       if (!ray.intersectPlane(plane, hit)) return;
-      const local = node.parent.worldToLocal(hit.clone());
-      sim.current.target = clampToRect({ x: local.x, z: local.z }, BOUNDS);
+      const local = node.parent.worldToLocal(hit);
+      if (sim.current.needsOffset) {
+        offset.subVectors(node.position, local);
+        sim.current.needsOffset = false;
+      }
+      sim.current.target = mouseOnMat(local.add(offset));
       invalidate();
     },
     onEnd: () => {

@@ -7,6 +7,7 @@ import { heroLook } from "./CameraDirector";
 
 const DeskInteractions = lazy(() => import("./interactions"));
 const prefetchInteractions = () => import("./interactions");
+const MOBILE = "(max-width: 600px), (pointer: coarse)";
 
 // Compiles every shader without blocking the main thread (KHR_parallel_shader_compile)
 // so the intro can lift as soon as the model is parsed and the hero fades in clean.
@@ -42,7 +43,7 @@ function Kick({ deps }) {
 }
 
 export default function DeskCanvas({ onReady, onProgress, onWarm, active }) {
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia(MOBILE).matches);
   const mode = useDesk((s) => s.mode);
   const transitioning = useDesk((s) => s.transitioning);
   const progress = useProgress((s) => s.progress);
@@ -59,7 +60,7 @@ export default function DeskCanvas({ onReady, onProgress, onWarm, active }) {
   useEffect(() => () => dispatchDesk({ type: "reset" }), []);
 
   useEffect(() => {
-    const query = window.matchMedia("(max-width: 600px), (pointer: coarse)");
+    const query = window.matchMedia(MOBILE);
     const update = () => {
       setIsMobile(query.matches);
       dispatchDesk({ type: "setMobile", mobile: query.matches });
@@ -79,7 +80,8 @@ export default function DeskCanvas({ onReady, onProgress, onWarm, active }) {
       // Don't re-measure on scroll: every measure changes the canvas size state
       // and forces a redraw. Pointer events use element-relative offsets anyway.
       resize={{ scroll: false }}
-      shadows={isMobile ? "basic" : true}
+      onPointerMissed={() => dispatchDesk({ type: "escape" })}
+      shadows={!isMobile}
       // Phones render at their real pixel density (capped at 2x) so the model stays sharp.
       dpr={isMobile ? [1, 2] : [1, 1.5]}
       camera={{ position: [3.4, 4, 10], fov: 36, near: 0.1, far: 80 }}
@@ -100,25 +102,29 @@ export default function DeskCanvas({ onReady, onProgress, onWarm, active }) {
           rotateSpeed={0.45}
         />
       )}
-      <hemisphereLight intensity={1.1} color="#e9edf4" groundColor="#38251b" />
+      <hemisphereLight intensity={0.9} color="#e0e9ff" groundColor="#79432a" />
       <directionalLight
-        position={[-3, 7, 5]}
-        intensity={3.2}
-        color="#fff1df"
+        position={[-5, 6, 3]}
+        intensity={2.65}
+        color="#fff2dd"
         castShadow={!isMobile}
         shadow-mapSize={1024}
         shadow-camera-left={-5}
         shadow-camera-right={5}
         shadow-camera-top={5}
         shadow-camera-bottom={-3}
-        shadow-normalBias={0.035}
+        shadow-normalBias={0.012}
+        shadow-bias={-0.00015}
+        shadow-camera-far={18}
       />
-      <directionalLight position={[4, 3, -3]} intensity={2} color="#e0e9f6" />
-      <pointLight position={[-3, 1, -2]} intensity={4} color="#f47734" distance={9} />
+      <directionalLight position={[4, 2, -5]} intensity={1.65} color="#ffe0c8" />
+      <pointLight position={[-2.8, 1.4, -2]} intensity={5} color="#ff6a20" distance={7} />
       <Suspense fallback={null}>
         <Environment resolution={128} frames={1}>
-          <Lightformer form="rect" intensity={2.5} position={[0, 5, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[8, 5, 1]} />
-          <Lightformer form="rect" intensity={1.5} position={[-5, 2, 1]} rotation={[0, Math.PI / 2, 0]} scale={[4, 5, 1]} />
+          <Lightformer intensity={1.4} position={[0, 5, 1]} scale={[7, 3, 1]} />
+          <Lightformer intensity={3} color="#e1eeff" position={[-5, 2, 2]} scale={[3, 5, 1]} />
+          <Lightformer intensity={4} color="#ff985c" position={[4, 1, -3]} scale={[1.4, 5, 1]} />
+          <Lightformer intensity={2} position={[2, 2, 5]} scale={[0.8, 4, 1]} />
         </Environment>
         <DeskModel isMobile={isMobile} active={active} onHoverDesk={prefetchInteractions}>
           {(nodes) =>

@@ -1,19 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal, useThree } from "@react-three/fiber";
+import { createPortal, useFrame, useThree } from "@react-three/fiber";
 import { PlaneGeometry } from "three";
-import { Caveat } from "next/font/google";
+import { handwriting } from "../DeskAffordances";
 import { gsap } from "@/libs/gsap";
 import { dispatchDesk, useDesk } from "../useDesk";
 import { PAGE } from "../lib/pageCurl.mjs";
+import { springStep } from "../lib/deskMath.mjs";
 import { openChoreography } from "../lib/diaryChoreography.mjs";
 import { PAGES } from "../lib/diaryPages.mjs";
 import { drawBlankPage, drawPage, loadDiaryFont } from "./diaryTextures";
 import { makeLeafMaterial } from "./leafMaterial";
 import { useHoverLift } from "./useHoverLift";
 import HitProxy from "./HitProxy";
-
-// Self-hosted by next/font; downloads only when this lazy chunk loads.
-const caveat = Caveat({ subsets: ["latin"], weight: ["400", "700"], preload: false, display: "swap" });
 
 const SPINE = [-0.3, 0.086, 0];
 const COVER_OPEN = Math.PI;
@@ -46,6 +44,7 @@ export default function Diary3D({ nodes, isMobile }) {
   const camera = useThree((s) => s.camera);
   const scene = useThree((s) => s.scene);
   const hover = useHoverLift(diary, { enabled: mode === "desk", cursor: "pointer", lift: 0.02 });
+  const peek = useRef({ value: 0, velocity: 0 });
   const [leaves, setLeaves] = useState(null);
   const group = useRef(null);
   const anim = useRef({ cover: 0, turns: LEAVES.map((l) => l.fixedTurn ?? 0), ink: PAGES.map(() => 0) });
@@ -58,6 +57,15 @@ export default function Diary3D({ nodes, isMobile }) {
   );
 
   const sync = useRef(() => {});
+  // Lift the cover at the hinge as a hand approaches. Hand off to the
+  // full opening animation at its current angle without snapping shut.
+  useFrame((_, delta) => {
+    if (open || anim.current.cover > 0) return;
+    const target = hover.hovered.current ? 0.43 : 0;
+    peek.current = springStep(peek.current, target, delta, { stiffness: 160, damping: 21 });
+    cover.rotation.z = peek.current.value;
+    if (Math.abs(peek.current.value - target) > 0.001) invalidate();
+  });
   sync.current = () => {
     const a = anim.current;
     cover.rotation.z = a.cover;
@@ -85,7 +93,7 @@ export default function Diary3D({ nodes, isMobile }) {
   useEffect(() => {
     if (!prepare || leaves) return;
     let cancelled = false;
-    const family = caveat.style.fontFamily;
+      const family = handwriting.style.fontFamily;
     (async () => {
       await loadDiaryFont(family);
       const pages = [];
@@ -153,6 +161,8 @@ export default function Diary3D({ nodes, isMobile }) {
     const a = anim.current;
     const timeline = gsap.timeline({ onUpdate: () => sync.current() });
     if (open) {
+      a.cover = peek.current.value;
+      peek.current = { value: 0, velocity: 0 };
       // Lift, fall open past flat by a hair, and settle: a heavy cover landing.
       timeline
         .to(a, {
@@ -207,10 +217,14 @@ export default function Diary3D({ nodes, isMobile }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const page = (type) => (event) => {
-    event.stopPropagation();
-    dispatchDesk({ type });
-  };
+  const page = (type, available) => ({
+    onPointerOver: () => { gl.domElement.style.cursor = available ? "pointer" : ""; },
+    onPointerOut: () => { gl.domElement.style.cursor = ""; },
+    onClick: (event) => {
+      event.stopPropagation();
+      if (available) dispatchDesk({ type });
+    },
+  });
 
   return (
     <>
@@ -232,10 +246,10 @@ export default function Diary3D({ nodes, isMobile }) {
           ))}
           {open && (
             <>
-              <mesh position={[-PAGE.width / 2, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false} onClick={page("prevPage")}>
+              <mesh position={[-PAGE.width / 2, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false} {...page("prevPage", isMobile || spread > 0)}>
                 <planeGeometry args={[PAGE.width, PAGE.depth]} />
               </mesh>
-              <mesh position={[PAGE.width / 2, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false} onClick={page("nextPage")}>
+              <mesh position={[PAGE.width / 2, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false} {...page("nextPage", isMobile || spread < TURNABLE)}>
                 <planeGeometry args={[PAGE.width, PAGE.depth]} />
               </mesh>
             </>

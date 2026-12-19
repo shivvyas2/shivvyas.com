@@ -13,7 +13,7 @@ const WORDS = {
   Escape: "esc", Backspace: "delete", Tab: "tab", Delete: "del", Home: "home",
   CapsLock: "caps lock", PageUp: "pgup", ShiftLeft: "shift", ShiftRight: "shift",
   End: "end", PageDown: "pgdn", ControlLeft: "control", AltLeft: "option",
-  MetaLeft: "command", AltRight: "option", Enter: "return",
+  MetaLeft: "command", MetaRight: "cmd", AltRight: "option", Enter: "return",
 };
 const ARROWS = { ArrowUp: "▲", ArrowLeft: "◀", ArrowDown: "▼", ArrowRight: "▶" };
 

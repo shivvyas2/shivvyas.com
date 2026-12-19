@@ -72,10 +72,10 @@ export function getPose(mode, { bounds, size, isMobile, diaryAnchor, focus, hero
       ],
       fov: isMobile ? 54 : 48,
       aspect,
-      framing: isMobile ? 1.04 : 1.04,
+      framing: 1.1,
       // Portrait phones turn the long desk vertical so it fills the screen.
       up: aspect < 0.8 ? PORTRAIT_UP : DESK_UP,
-      drop: aspect < 0.8 ? 0 : 0.1,
+      drop: aspect < 0.8 ? 0 : 0.067,
     });
   }
   if (mode === "diary" && diaryAnchor) {
@@ -97,18 +97,18 @@ export function getPose(mode, { bounds, size, isMobile, diaryAnchor, focus, hero
       corners,
       fov: isMobile ? 50 : 40,
       aspect,
-      framing: 1.1,
+      framing: 1.32,
       // Roll with the book (it sits slightly askew on the desk) so lines read level.
       up: new Vector3(0, 0, -1).transformDirection(diaryAnchor.matrixWorld),
     });
   }
   return fit({
     center: bounds.getCenter(new Vector3()),
-    direction: new Vector3(0.34, 0.3, 1).normalize(),
+    direction: isMobile ? new Vector3(0.19, 0.43, 1).normalize() : new Vector3(0.28, 0.28, 1).normalize(),
     corners: boxCorners(bounds.min, bounds.max),
     fov: 36,
     aspect,
-    framing: isMobile ? 0.84 : 0.9,
+    framing: isMobile ? 1.025 : MathUtils.clamp(1.13 - aspect * 0.2, 0.785, 1.02),
     // Fit below the intro text, however many lines it wraps to.
     ...heroFrame({ textBottom: heroTextBottom, mobile: isMobile }),
   });

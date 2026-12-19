@@ -6,15 +6,15 @@ The scene contains two differently sized monitors, an open laptop, a mechanical 
 
 ## Runtime asset
 
-- `scene.glb`: meshopt-compressed scene with no embedded textures. The two monitors are drawn at runtime as a Cursor-style editor showing excerpts of the desk's own source (`components/canvas/desk/interactions/monitorScreens.js`). Static parts are merged by material; the mouse, keyboard case, microphone arm (base, lower, upper, head pivots) and diary (with a hinged cover) are separate `Interactive_*` nodes the homepage animates. Keycaps are instanced at runtime from `components/canvas/desk/lib/keyboardLayout.mjs`.
+`scene.glb` is a meshopt-compressed scene with no embedded textures. The left monitor shows Shiv's Manhattan photograph, the right runs Xcode with Life OS, and the laptop replays the site build. The screen textures are drawn by `components/canvas/desk/interactions/monitorScreens.js`. The walnut, stitched mat, etched glass and woven microphone grille get their finishes from `components/canvas/desk/surfaces.js`.
 
-The active asset is about 430 KB, compared with about 1.66 MB for the previous glTF + bin + texture and about 15.72 MB for the original model. Lighting is generated locally rather than downloaded from an HDR environment service.
+Static parts are merged by material. The mouse, keyboard, camera, boom arm and diary have separate `Interactive_*` nodes for animation. The 68 keycaps are instanced at runtime from `components/canvas/desk/lib/keyboardLayout.mjs`. The active asset is about 405 KB and lighting is generated locally.
 
 ## Regenerate
 
 Run `npm run generate-desk` from the repository root. The source is `scripts/model/build-desk.mjs`, using the project's pinned Three.js version and GLTFExporter. The builder writes a temporary glTF, then compresses it with gltf-transform (dedup, prune, meshopt) into `scene.glb`, which is committed so normal builds do not need to regenerate the model.
 
-The camera fits the full model to the available hero area. Desktop visitors can drag to orbit within a small range; phones retain normal page scrolling. The intro waits for the model download; shaders compile asynchronously behind a short fade-in.
+The camera fits the model below the intro. Desktop visitors can drag to rotate the desk or click it to enter the overhead view. The focused scene also accepts Enter or Space. Click outside or press Escape to go back. Phones use smaller screen textures and retain normal page scrolling. The intro waits for the model download while shaders compile asynchronously.
 
 ## Retired wallpaper
 

@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDrag, tiltTarget } from "./drag.mjs";
+import { createDrag, mouseOnMat, tiltTarget } from "./drag.mjs";
+
+test("mouse stays on the worktop and clear of the keyboard, mug and audio interface", () => {
+  const home = { x: 1.39, z: 1.02 };
+  assert.deepEqual(mouseOnMat(home), home);
+  const left = mouseOnMat({ x: -3, z: 2 });
+  assert.ok(left.x - 0.25 > 0.98 && left.z + 0.3 < 1.5);
+  const right = mouseOnMat({ x: 3, z: -1 });
+  assert.ok(right.x + 0.18 < 2.12 - 0.21 && right.z - 0.3 > -0.09);
+});
 
 test("one pointer at a time", () => {
   const d = createDrag();

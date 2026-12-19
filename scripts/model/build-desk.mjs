@@ -30,7 +30,6 @@ const material = (name, color, roughness = 0.5, metalness = 0) => {
 const mats = {
   walnut: material("Warm walnut desktop", "#694129", 0.48),
   edge: material("Walnut end grain", "#422b20", 0.56),
-  grain: material("Fine wood grain", "#553622", 0.7),
   leather: material("Cognac desk mat", "#a77d4d", 0.92),
   graphite: material("Anodized graphite", "#24272b", 0.34, 0.65),
   black: material("Soft black polymer", "#111316", 0.57),
@@ -56,7 +55,7 @@ const unlit = (name, color) => {
   value.name = name;
   return value;
 };
-// Both displays share one runtime canvas (a Cursor editor, see
+// Both displays share one runtime canvas (see
 // components/canvas/desk/interactions/monitorScreens.js); dark until it loads.
 mats.wallpaper = unlit("Monitor screens", "#181818");
 // A shade off the monitors so dedup keeps the two materials (and names) apart.
@@ -87,7 +86,7 @@ const rounded = (w, h, d, radius = 0.025) => {
             w,
             h,
             d,
-            w < 0.3 ? 1 : 2,
+            w < 0.3 || radius <= 0.01 ? 1 : 2,
             Math.min(radius, w / 2, h / 2, d / 2),
           ),
     );
@@ -128,7 +127,7 @@ const cylinder = (
 ) =>
   mesh(
     name,
-    new THREE.CylinderGeometry(radius, radius, height, 24),
+    new THREE.CylinderGeometry(radius, radius, height, radius < 0.021 ? 8 : radius < 0.065 ? 14 : 24),
     mat,
     position,
     parent,
@@ -163,7 +162,7 @@ function panel(name, width, height, depth, radius, position, mat, parent, rotati
   shape.lineTo(x, y + radius);
   shape.quadraticCurveTo(x, y, x + radius, y);
   const geometry = new THREE.ExtrudeGeometry(shape, {
-    depth, steps: 1, curveSegments: 5,
+    depth, steps: 1, curveSegments: radius < 0.03 ? 2 : 4,
     bevelEnabled: bevel > 0, bevelSegments: 2, bevelSize: bevel, bevelThickness: bevel,
   });
   geometry.translate(0, 0, -depth / 2);
@@ -179,7 +178,7 @@ function printing(name, text, size, position, mat, parent, rotation = [0, 0, 0])
   return mesh(name, geometry, mat, position, parent, rotation);
 }
 function ring(name, radius, tube, position, mat, parent, arc = Math.PI * 2, angle = 0) {
-  return mesh(name, new THREE.TorusGeometry(radius, tube, 6, 40, arc), mat, position, parent, [0, 0, angle]);
+  return mesh(name, new THREE.TorusGeometry(radius, tube, 4, radius < 0.05 ? 16 : 28, arc), mat, position, parent, [0, 0, angle]);
 }
 function rod(name, start, end, radius, mat, parent = scene) {
   const a = new THREE.Vector3(...start),
@@ -205,49 +204,22 @@ function cable(name, points, radius = 0.013, parent = scene) {
   );
   return mesh(
     name,
-    new THREE.TubeGeometry(curve, 32, radius, 6, false),
+    new THREE.TubeGeometry(curve, 20, radius, 6, false),
     mats.rubber,
     [0, 0, 0],
     parent,
   );
 }
 
-// A warm, bevelled wooden worktop and the large tan mat in the reference.
-box(
-  "Solid walnut worktop",
-  [7.15, 0.16, 3.05],
-  [0, -0.08, 0],
-  mats.walnut,
-  scene,
-  0.065,
-);
-box(
-  "Desktop lower edge",
-  [7.02, 0.055, 2.94],
-  [0, -0.175, 0],
-  mats.edge,
-  scene,
-  0.025,
-);
-box(
-  "Cognac desk mat",
-  [5.87, 0.023, 2.24],
-  [0.12, 0.017, 0.21],
-  mats.leather,
-  scene,
-  0.07,
-);
-for (let i = 0; i < 17; i++) {
-  const z = -1.46 + i * 0.175;
-  box(
-    "Wood grain inlay",
-    [6.88, 0.0015, 0.006],
-    [Math.sin(i) * 0.03, 0.001, z],
-    mats.grain,
-    scene,
-    0.001,
-  );
-}
+// The worktop has a small eased edge, then a stepped undercut. Cut the
+// large corner radii independently of the thickness of each layer.
+const horizontal = [-Math.PI / 2, 0, 0];
+panel("Solid walnut worktop", 7.094, 2.994, 0.104, 0.105,
+  [0, -0.08, 0], mats.walnut, scene, horizontal, 0.028);
+panel("Desktop lower edge", 6.994, 2.914, 0.026, 0.084,
+  [0, -0.177, 0], mats.edge, scene, horizontal, 0.013);
+panel("Cognac desk mat", 5.86, 2.23, 0.018, 0.112,
+  [0.12, 0.014, 0.21], mats.leather, scene, horizontal, 0.005);
 // Visible mounting rail and short lower frame give the floating worktop depth.
 box("Underdesk frame", [5.9, 0.16, 0.13], [0, -0.29, -0.72], mats.black);
 for (const x of [-2.77, 2.77]) {
@@ -263,45 +235,33 @@ for (const x of [-2.77, 2.77]) {
 
 function monitor(name, x, y, z, width, height, silver, angle) {
   const root = group(name, [x, y, z], [0, angle, 0]);
-  const finish = silver ? mats.silver : mats.black;
-  box(
-    "Slim monitor housing",
-    [width, height, 0.1],
-    [0, 0, 0],
-    finish,
-    root,
-    0.035,
-  );
-  box(
-    "Black screen bezel",
-    [width - 0.035, height - 0.045, 0.023],
-    [0, 0.009, 0.058],
-    mats.black,
-    root,
-    0.018,
-  );
-  const screenGeometry = new THREE.PlaneGeometry(width - 0.14, height - 0.15);
+  const finish = silver ? mats.silver : mats.graphite;
+  panel("Slim monitor housing", width - 0.028, height - 0.028, 0.082, 0.036,
+    [0, 0, 0], finish, root, [0, 0, 0], 0.014);
+  panel("Inset display border", width - 0.032, height - 0.068, 0.013, 0.03,
+    [0, 0.017, 0.061], mats.black, root, [0, 0, 0], 0.004);
+  const screenGeometry = new THREE.PlaneGeometry(width - 0.095, height - 0.13);
   // No UVs survive export (the material is untextured); the runtime maps the
   // editor canvas onto these quads from their positions.
   mesh(
     "Monitor screen",
     screenGeometry,
     mats.wallpaper,
-    [0, 0.024, 0.073],
+    [0, 0.017, 0.073],
     root,
   );
   box(
     "Lower chin",
-    [width - 0.04, 0.047, 0.012],
-    [0, -height / 2 + 0.029, 0.073],
+    [width - 0.066, 0.041, 0.014],
+    [0, -height / 2 + 0.029, 0.061],
     finish,
     root,
     0.006,
   );
   box(
     "Monitor status light",
-    [0.022, 0.006, 0.006],
-    [width / 2 - 0.16, -height / 2 + 0.035, 0.083],
+    [0.036, 0.009, 0.006],
+    [width / 2 - 0.16, -height / 2 + 0.031, 0.069],
     mats.led,
     root,
     0.002,
@@ -314,22 +274,22 @@ function monitor(name, x, y, z, width, height, silver, angle) {
     root,
     0.035,
   );
-  cylinder(
-    "Monitor support",
-    0.061,
-    y - height / 2 + 0.07,
-    [0, -height / 2 - (y - height / 2) / 2, 0.015],
-    finish,
-    root,
-  );
-  box(
-    "Weighted monitor foot",
-    [0.63, 0.052, 0.49],
-    [0, -y + 0.043, 0.16],
-    finish,
-    root,
-    0.06,
-  );
+  // Mount on the rear hinge. The two stands have distinct profiles: a
+  // folded aluminum pedestal and a dark telescoping column with a collar.
+  const pedestal = group("Stand", [0, -y, 0], [0, 0, 0], root);
+  const footWidth = silver ? 0.84 : 0.72;
+  panel("Non-slip foot", footWidth - 0.045, 0.55, 0.016, 0.047,
+    [0, 0.037, 0.085], mats.rubber, pedestal, horizontal, 0);
+  panel("Weighted monitor foot", footWidth, 0.59, 0.027, 0.065,
+    [0, 0.063, 0.085], finish, pedestal, horizontal, 0.006);
+  if (silver) {
+    box("Bent aluminum riser", [0.36, y - 0.17, 0.056],
+      [0, y / 2 - 0.016, -0.15], finish, pedestal, 0.016, [0.065, 0, 0]);
+  } else {
+    cylinder("Monitor column", 0.083, 0.66, [0, 0.4, -0.109], finish, pedestal);
+    cylinder("Riser collar", 0.087, 0.048, [0, 0.708, -0.109], mats.black, pedestal);
+    cylinder("Inner riser", 0.06, y - 0.8, [0, y / 2 + 0.31, -0.109], mats.grille, pedestal);
+  }
   cable(
     "Monitor power cable",
     [
@@ -349,7 +309,6 @@ monitor("Right silver monitor", 1.37, 1.78, -0.98, 3.01, 1.75, true, -0.055);
 // trackpad and narrow display border. Proportions and port arrangement follow
 // Apple's product imagery: https://www.apple.com/macbook-pro/specs/.
 const laptop = group("Center laptop", [0, 0.066, 0.26]);
-const horizontal = [-Math.PI / 2, 0, 0];
 panel("Laptop lower shell", 1.65, 1.03, 0.053, 0.065,
   [0, 0.027, 0], mats.laptopAluminum, laptop, horizontal, 0.004);
 panel("Laptop underside seam", 1.624, 1.006, 0.002, 0.058,
@@ -411,92 +370,117 @@ cylinder("FaceTime camera surround", 0.0057, 0.003,
 cylinder("FaceTime camera lens", 0.0033, 0.003,
   [0, 0.981, 0.028], mats.glass, lid, [Math.PI / 2, 0, 0]);
 
-// Mechanical keyboard case; keycaps are instanced at runtime (keyboardLayout.mjs).
-const keyboard = interactive(
-  group("Interactive_Keyboard", [0.04, 0.073, 1.0], [-0.035, 0, 0]),
-);
-box(
-  "Keyboard aluminum case",
-  [1.87, 0.105, 0.69],
-  [0, 0.035, 0],
-  mats.black,
-  keyboard,
-  0.035,
-);
-box(
-  "Keyboard mounting plate",
-  [1.81, 0.024, 0.64],
-  [0, 0.102, 0],
-  mats.graphite,
-  keyboard,
-  0.018,
-);
-cable("Keyboard cable", [
-  [-0.69, 0.1, 0.68],
-  [-0.83, 0.07, 0.49],
-  [-1.07, 0.052, 0.39],
-  [-0.84, 0.05, 0.08],
-  [-0.75, 0.12, 0.02],
-]);
+// The laptop ends at z = .775. The rear of the keyboard starts just beyond it.
+const keyboard = interactive(group("Interactive_Keyboard", [0.04, 0.052, 1.115], [0.065, 0, 0]));
+panel("Aluminum keyboard frame", 1.86, 0.636, 0.054, 0.043,
+  [0, 0.032, 0], mats.graphite, keyboard, horizontal, 0.009);
+panel("Bead blasted top lip", 1.863, 0.638, 0.006, 0.04,
+  [0, 0.07, 0], mats.grille, keyboard, horizontal, 0.002);
+panel("Recessed switch plate", 1.831, 0.608, 0.01, 0.026,
+  [0, 0.078, 0], mats.rubber, keyboard, horizontal, 0.002);
+for (const x of [-0.85, 0.85]) {
+  box("Keyboard folding foot", [0.105, 0.039, 0.07], [x, -0.02, -0.238], mats.black, keyboard, 0.004);
+}
+box("USB-C plug", [0.07, 0.042, 0.09], [-0.76, 0.038, -0.352], mats.black, keyboard, 0.009);
+box("Power light", [0.035, 0.006, 0.008], [0.816, 0.06, 0.324], mats.led, keyboard, 0.002);
+cable("Keyboard cable", [[-0.72, 0.11, 0.72], [-0.84, 0.142, 0.57],
+  [-1.07, 0.052, 0.39], [-0.91, 0.065, 0.04], [-0.82, 0.075, 0.02]]);
 
-// White trackpad and sculpted ergonomic mouse.
-box(
-  "Trackpad aluminum",
-  [0.83, 0.041, 0.59],
-  [-1.53, 0.061, 1.0],
-  mats.silver,
-  scene,
-  0.045,
-);
-box(
-  "Trackpad glass",
-  [0.8, 0.013, 0.56],
-  [-1.53, 0.088, 1.0],
-  mats.white,
-  scene,
-  0.038,
-);
-const mouse = interactive(
-  group("Interactive_Mouse", [1.38, 0.1, 1.02], [0, -0.12, 0]),
-);
-const mouseBody = mesh(
-  "Mouse curved shell",
-  new THREE.SphereGeometry(1, 24, 16),
-  mats.white,
-  [0, 0.042, 0],
-  mouse,
-);
-mouseBody.scale.set(0.17, 0.137, 0.25);
-box("Mouse base", [0.32, 0.04, 0.46], [0, -0.005, 0], mats.silver, mouse, 0.07);
-box(
-  "Mouse button seam",
-  [0.008, 0.055, 0.16],
-  [0, 0.157, -0.055],
-  mats.silver,
-  mouse,
-  0.003,
-);
-cylinder(
-  "Mouse scroll wheel",
-  0.027,
-  0.031,
-  [0, 0.17, -0.015],
-  mats.graphite,
-  mouse,
-  [0, 0, Math.PI / 2],
-);
+// A wedge of satin aluminium, with a narrow polished lip and inset frosted glass.
+const pad = group("Magic Trackpad", [-1.48, 0.055, 1.015], [0.048, 0, 0]);
+const wedge = panel("Tapered trackpad body", 0.872, 0.61, 0.036, 0.075,
+  [0, 0.002, 0], mats.silver, pad, horizontal, 0.007);
+const verts = wedge.geometry.attributes.position;
+for (let i = 0; i < verts.count; i++) {
+  const underside = THREE.MathUtils.clamp((0.018 - verts.getZ(i)) / 0.036, 0, 1);
+  verts.setZ(i, verts.getZ(i) - underside * verts.getY(i) * 0.048);
+}
+wedge.geometry.computeVertexNormals();
+panel("Polished trackpad bevel", 0.88, 0.619, 0.002, 0.078,
+  [0, 0.027, 0], mats.laptopEdge, pad, horizontal, 0.001);
+panel("Trackpad gasket", 0.871, 0.61, 0.003, 0.076,
+  [0, 0.03, 0], mats.graphite, pad, horizontal, 0.001);
+const frost = material("Etched trackpad glass", "#d5dbdd", 0.27, 0.18);
+panel("Trackpad glass", 0.861, 0.6, 0.007, 0.072,
+  [0, 0.035, 0], frost, pad, horizontal, 0.003);
+panel("Trackpad charging port", 0.056, 0.016, 0.003, 0.008,
+  [0, 0, -0.312], mats.black, pad, [0, 0, 0], 0);
+box("Power switch", [0.058, 0.015, 0.005], [0.26, 0, -0.312], mats.green, pad, 0.002);
+box("Switch slider", [0.035, 0.02, 0.008], [0.274, 0, -0.315], mats.silver, pad, 0.003);
+
+// Asymmetric right-handed mouse. Sweep across the palm from front to back,
+// with a flared thumb shelf on the left and separate cut lines for the buttons.
+const mouse = interactive(group("Interactive_Mouse", [1.39, 0.103, 1.02], [0, -0.12, 0]));
+const shell = material("Pearl mouse shell", "#d1cec5", 0.39, 0.08);
+const grip = material("Mouse thumb grip", "#989890", 0.78);
+function mousePoint(t, a) {
+  const length = Math.cos(t);
+  const width = Math.max(0, Math.sin(t)) ** 0.62;
+  const side = Math.cos(a);
+  const top = Math.max(0, Math.sin(a));
+  const z = length * 0.294;
+  const shelf = Math.max(0, -side) ** 5 * Math.exp(-((length + 0.03) ** 2) * 3.5);
+  const x = width * (side * (0.165 + length * 0.013) - 0.076 * shelf - 0.037 * top);
+  const y = -0.051 + width * (0.023 + (0.211 + 0.065 * length - side * 0.045) * top ** 0.69);
+  return [x, y, z];
+}
+function shellPatch(name, start, end, left, right, mat, cols = 12) {
+  const shape = new THREE.PlaneGeometry(1, 1, cols, 12);
+  const p = shape.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = THREE.MathUtils.clamp(THREE.MathUtils.lerp(start, end, p.getY(i) + 0.5), 0.001, Math.PI - 0.001);
+    const a = THREE.MathUtils.lerp(left, right, 0.5 - p.getX(i));
+    p.setXYZ(i, ...mousePoint(t, a));
+  }
+  shape.computeVertexNormals();
+  mesh(name, shape, mat, [0, 0, 0], mouse);
+}
+const half = Math.PI / 2;
+for (const [start, end] of [[0, 1.61], [1.61, Math.PI]]) {
+  shellPatch("Thumb cradle", start, end, 2.49, Math.PI, grip, 4);
+}
+shellPatch("Palm", 0, 1.61, 0, 2.49, shell, 14);
+shellPatch("Right click", 1.61, Math.PI, 0, half, mats.white, 9);
+shellPatch("Left click", 1.61, Math.PI, half, 2.49, mats.white, 5);
+const seam = (name, path) => {
+  const points = Array.from({ length: 17 }, (_, i) => new THREE.Vector3(...path(i / 16)));
+  mesh(name, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 18, 0.003, 5, false),
+    mats.graphite, [0, 0, 0], mouse);
+};
+seam("Button parting", u => mousePoint(1.61 + u * 1.51, half));
+seam("Palm seam", u => mousePoint(1.61, u * 2.49));
+seam("Thumb seam", u => mousePoint(u * Math.PI, 2.49));
+// Close the shell with a low graphite glide plate that follows its contour.
+const outline = new THREE.Shape();
+for (let i = 0; i <= 48; i++) {
+  const t = i / 24 * Math.PI;
+  const [x,, z] = mousePoint(i > 24 ? 2 * Math.PI - t : t, i > 24 ? Math.PI : 0);
+  if (!i) outline.moveTo(x, -z);
+  else outline.lineTo(x, -z);
+}
+outline.closePath();
+mesh("Glide plate", new THREE.ExtrudeGeometry(outline, {
+  depth: 0.041, bevelSize: 0.002, bevelThickness: 0.003, bevelSegments: 1,
+}), mats.graphite, [0, -0.073, 0], mouse, horizontal);
+const scroll = group("Scroll wheel", [-0.034, 0.153, -0.114], [-0.45, 0, 0], mouse);
+panel("Wheel recess", 0.06, 0.13, 0.01, 0.027, [0, 0, 0], mats.black, scroll, horizontal);
+cylinder("Scroll wheel", 0.052, 0.035, [0, -0.016, 0], mats.silver, scroll, [0, 0, half]);
+for (let i = -6; i <= 6; i++) {
+  const a = i * 0.19;
+  box("Wheel groove", [0.034, 0.002, 0.004],
+    [0, -0.016 + 0.052 * Math.cos(a), 0.052 * Math.sin(a)], mats.graphite, scroll, 0.001, [a, 0, 0]);
+}
+for (const z of [-0.087, 0.005]) {
+  box("Thumb switch", [0.027, 0.026, 0.081], [-0.181, 0.108, z], mats.graphite, mouse, 0.012, [-0.24, 0, -0.36]);
+}
 
 // Cream mug, modeled hollow rim and handle.
 const mug = group("Coffee mug", [2.12, 0.035, 0.72]);
 const profile = [
   [0, 0],
-  [0.18, 0],
-  [0.2, 0.035],
-  [0.208, 0.43],
-  [0.2, 0.46],
-  [0.169, 0.46],
-  [0.166, 0.055],
-  [0, 0.055],
+  [0.148, 0], [0.155, 0.012], [0.181, 0.022], [0.194, 0.046],
+  [0.21, 0.442], [0.207, 0.451], [0.2, 0.455], [0.192, 0.451],
+  [0.19, 0.442], [0.186, 0.37], [0, 0.37],
 ].map(([x, y]) => new THREE.Vector2(x, y));
 mesh(
   "Ceramic cup",
@@ -507,19 +491,21 @@ mesh(
 );
 mesh(
   "Coffee surface",
-  new THREE.CircleGeometry(0.167, 32),
+  new THREE.LatheGeometry([new THREE.Vector2(0.193, 0.008),
+    new THREE.Vector2(0.183, 0), new THREE.Vector2(0, 0)], 32),
   mats.coffee,
   [0, 0.402, 0],
   mug,
-  [-Math.PI / 2, 0, 0],
 );
 mesh(
   "Ceramic handle",
-  new THREE.TorusGeometry(0.122, 0.036, 10, 24, Math.PI * 1.68),
+  new THREE.TubeGeometry(new THREE.CubicBezierCurve3(
+    new THREE.Vector3(0.199, 0.362, 0), new THREE.Vector3(0.393, 0.425, 0),
+    new THREE.Vector3(0.402, 0.151, 0), new THREE.Vector3(0.19, 0.103, 0),
+  ), 20, 0.032, 10),
   mats.cream,
-  [0.202, 0.237, 0],
+  [0, 0, 0],
   mug,
-  [0, 0, -Math.PI * 0.84],
 );
 
 // Scarlett Solo 4th generation above the compact black desktop interface.
@@ -653,60 +639,97 @@ for (let i = 0; i < 10; i++) {
   );
 }
 
-rod("Mic upright", [0, 0, 0], ELBOW, 0.037, mats.black, micLower);
-rod("Mic arm parallel", [0.105, 0.34, -0.044], [0.105, 1.09, -0.15], 0.018, mats.black, micLower);
-cylinder("Microphone arm pivot", 0.063, 0.125, [0, 0.15, -0.02], mats.graphite, micLower, [0, 0, Math.PI / 2]);
-for (let i = 0; i < 17; i++)
-  mesh(
-    "Arm tension spring",
-    new THREE.TorusGeometry(0.033, 0.006, 5, 10),
-    mats.silver,
-    [0.084, 0.27 + i * 0.026, -0.04 - i * 0.0036],
-    micLower,
-    [Math.PI / 2, 0, 0],
-  );
-cable("Microphone cable lower", [[0, 1.15, -0.17], [0, 0.3, -0.01], [-0.26, 0.1, -0.04]], 0.015, micLower);
+// The parallel arms share the same joint axes as the runtime IK solver.
+const boom = material("Satin boom arm", "#41464c", 0.36, 0.48);
+const axle = [0, 0, Math.PI / 2];
+function hinge(at, parent) {
+  const [x, y, z] = at;
+  cylinder("Arm hinge", 0.069, 0.193, [x + 0.052, y, z], boom, parent, axle);
+  for (const direction of [-1, 1]) {
+    cylinder("Friction washer", 0.049, 0.014, [x + 0.052 + direction * 0.1, y, z], mats.black, parent, axle);
+    cylinder("Stainless hinge bolt", 0.025, 0.021, [x + 0.052 + direction * 0.115, y, z], mats.silver, parent, axle);
+  }
+}
+function boomSegment(parent, end) {
+  for (const x of [0, 0.105]) {
+    rod("Boom rail", [x, 0, 0], [x + end[0], end[1], end[2]], 0.028, boom, parent);
+  }
+  const pin = (t) => {
+    const [x, y, z] = end.map(v => v * t);
+    rod("Spring bar", [x, y, z], [x + 0.105, y, z], 0.011, mats.grille, parent);
+    return new THREE.Vector3(x + 0.052, y, z);
+  };
+  const start = pin(0.17);
+  const stop = pin(0.78);
+  const direction = stop.clone().sub(start).normalize();
+  const u = new THREE.Vector3(1, 0, 0).cross(direction).normalize();
+  const v = u.clone().cross(direction);
+  const helix = Array.from({ length: 145 }, (_, i) => {
+    const a = i * Math.PI / 4;
+    return start.clone().lerp(stop, i / 144)
+      .addScaledVector(u, 0.032 * Math.cos(a)).addScaledVector(v, 0.032 * Math.sin(a));
+  });
+  mesh("Steel tension spring", new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helix), 144, 0.006, 4),
+    mats.grille, [0, 0, 0], parent);
+  hinge(end, parent);
+}
+hinge([0, 0.09, -0.012], micLower);
+boomSegment(micLower, ELBOW);
+boomSegment(micUpper, from(ELBOW, TIP));
+cable("Lower mic lead", [[0, 1.09, -0.15], [-0.072, 0.67, -0.105], [-0.067, 0.3, -0.012], [-0.26, 0.025, -0.04]], 0.013, micLower);
+cable("Upper mic lead", [[0, 0, 0], [-0.14, 0.24, -0.13], [-0.18, 0.65, -0.34], from(ELBOW, TIP)], 0.013, micUpper);
 
-rod("Mic arm upper", [0, 0, 0], from(ELBOW, TIP), 0.037, mats.graphite, micUpper);
-rod("Mic upper parallel", [0.105, 0, 0], from(ELBOW, [-0.005, 2.05, -0.63]), 0.018, mats.black, micUpper);
-for (const p of [[0, 0, 0], from(ELBOW, TIP)])
-  cylinder("Microphone arm pivot", 0.063, 0.125, p, mats.graphite, micUpper, [0, 0, Math.PI / 2]);
-cable(
-  "Microphone cable upper",
-  [[-0.29, 0.86, -0.5], [-0.39, 0.54, -0.46], [-0.18, 0.3, -0.27], [0, 0.06, -0.02]],
-  0.015,
-  micUpper,
-);
-
-const capsule = group("Microphone capsule", from(TIP, [-0.29, 2.08, -0.65]), [0, 0, -0.24], micHead);
-cylinder("Microphone barrel", 0.075, 0.22, [0, 0, 0], mats.graphite, capsule);
-cylinder("Microphone mesh grille", 0.079, 0.23, [0, 0.217, 0], mats.grille, capsule);
-for (let i = 0; i < 12; i++)
-  mesh(
-    "Grille horizontal wire",
-    new THREE.TorusGeometry(0.08, 0.003, 4, 16),
-    mats.graphite,
-    [0, 0.118 + i * 0.018, 0],
-    capsule,
-    [Math.PI / 2, 0, 0],
-  );
-mesh(
-  "Microphone shock mount",
-  new THREE.TorusGeometry(0.113, 0.012, 8, 20),
-  mats.black,
-  [0, -0.04, 0],
-  capsule,
-  [Math.PI / 2, 0, 0],
-);
-rod("Pop filter stem", from(TIP, [-0.22, 1.76, -0.59]), from(TIP, [-0.51, 2.01, -0.49]), 0.012, mats.black, micHead);
-cylinder("Round pop filter", 0.148, 0.023, from(TIP, [-0.51, 2.18, -0.47]), mats.rubber, micHead, [Math.PI / 2, 0, -0.15]);
-mesh(
-  "Pop filter rim",
-  new THREE.TorusGeometry(0.148, 0.011, 8, 24),
-  mats.graphite,
-  from(TIP, [-0.51, 2.18, -0.455]),
-  micHead,
-);
+// Side-address condenser. A rounded grille, roll-off ring and two levels
+// of elastic suspension read from both the front and the desk camera.
+const capsule = group("Microphone capsule", [-0.225, 0.003, 0], [-0.21, -0.22, -0.22], micHead);
+const crown = [
+  [0, 0.125], [0.106, 0.125], [0.11, 0.142], [0.11, 0.296], [0.106, 0.32],
+  [0.094, 0.34], [0.074, 0.352], [0.048, 0.358], [0, 0.36],
+].map(([x, y]) => new THREE.Vector2(x, y));
+const nickel = material("Woven nickel", "#a0a6ae", 0.37, 0.64);
+const grille = new THREE.LatheGeometry(crown, 32);
+// Space the woven wires by distance along the curved grille, including its cap.
+const distances = [0];
+for (let i = 1; i < crown.length; i++) distances.push(distances[i - 1] + crown[i].distanceTo(crown[i - 1]));
+for (let i = 0; i < grille.attributes.uv.count; i++) {
+  grille.attributes.uv.setY(i, distances[i % crown.length] / distances.at(-1));
+}
+mesh("Microphone grille", grille, nickel, [0, 0, 0], capsule);
+cylinder("Microphone barrel", 0.103, 0.328, [0, -0.035, 0], boom, capsule);
+cylinder("XLR collar", 0.068, 0.044, [0, -0.214, 0], mats.graphite, capsule);
+cylinder("Cable boot", 0.038, 0.085, [0, -0.27, 0], mats.black, capsule);
+cable("Cable return", [[0, -0.31, 0], [0.061, -0.401, -0.01], [0.215, -0.29, -0.02], [0.22, 0.034, -0.05]], 0.014, capsule);
+for (const [y, h, mat] of [[0.128, 0.025, mats.silver], [0.097, 0.015, mats.black], [-0.19, 0.014, mats.grille]]) {
+  cylinder("Barrel band", 0.113, h, [0, y, 0], mat, capsule);
+}
+for (let i = 0; i < 4; i++) {
+  const a = Math.PI * (i / 2 + 0.25);
+  const spoke = group("Grille support", [0, 0, 0], [0, a, 0], capsule);
+  box("Mesh rib", [0.012, 0.166, 0.006], [0, 0.22, 0.11], mats.silver, spoke, 0.002);
+}
+cylinder("Gain dial", 0.032, 0.024, [0, 0.027, 0.107], mats.black, capsule, [half, 0, 0]);
+box("Dial notch", [0.004, 0.017, 0.003], [0, 0.042, 0.12], mats.led, capsule, 0.001);
+for (const y of [-0.15, -0.05]) {
+  mesh("Suspension hoop", new THREE.TorusGeometry(0.164, 0.01, 6, 28),
+    boom, [0, y, 0], capsule, horizontal);
+}
+for (let i = 0; i < 8; i++) {
+  const a = i * Math.PI / 4;
+  const anchor = (r, y, angle) => [r * Math.sin(angle), y, r * Math.cos(angle)];
+  rod("Suspension post", anchor(0.164, -0.15, a), anchor(0.164, -0.05, a), 0.007, mats.grille, capsule);
+  for (const s of [-1, 1]) {
+    rod("Elastic cord", anchor(0.16, -0.1 + s * 0.05, a), anchor(0.1, -0.1 - s * 0.05, a + 0.58), 0.005, mats.black, capsule);
+  }
+}
+rod("Shock mount bracket", [0, 0, 0], [-0.075, -0.058, 0.025], 0.029, boom, micHead);
+cable("Filter gooseneck", [[0, 0, 0], [-0.09, -0.14, 0.15], [-0.32, -0.14, 0.22], [-0.44, 0.016, 0.215]], 0.012, micHead);
+const filter = group("Pop shield", [-0.44, 0.19, 0.215], [-0.08, -0.4, 0], micHead);
+const gauze = material("Pop filter gauze", "#1d2025", 0.87);
+gauze.transparent = true;
+gauze.opacity = 0.77;
+mesh("Acoustic fabric", new THREE.CircleGeometry(0.178, 36), gauze, [0, 0, 0], filter);
+ring("Filter rim", 0.178, 0.014, [0, 0, 0], boom, filter);
+ring("Inner lip", 0.165, 0.004, [0, 0, 0.004], mats.grille, filter);
 
 // Shiv's diary: page block and back cover stay put; the front cover hinges on
 // the spine so the runtime can open it. The phone and desk controller follow.
@@ -716,32 +739,13 @@ box("Teal book cover", [0.64, 0.013, 0.93], [0, -0.006, 0], mats.teal, diary, 0.
 box("Book spine band", [0.023, 0.085, 0.93], [-0.31, 0.035, 0], mats.orange, diary, 0.003);
 const diaryCover = interactive(group("Interactive_Diary_Cover", [-0.31, 0.075, 0], [0, 0, 0], diary));
 box("Teal book cover", [0.64, 0.013, 0.93], [0.31, 0, 0], mats.teal, diaryCover, 0.008);
-for (let i = 0; i < 4; i++)
-  box(
-    "Book cover lettering",
-    [0.27 - i * 0.04, 0.002, 0.012],
-    [0.35, 0.008, -0.22 + i * 0.06],
-    mats.paper,
-    diaryCover,
-    0.001,
-  );
+printing("Diary monogram", "SV", 0.116, [0.308, 0.009, -0.069], mats.paper, diaryCover, horizontal);
+box("Elastic binding", [0.032, 0.004, 0.93], [0.54, 0.009, 0], mats.graphite, diaryCover, 0.001);
+box("Ribbon marker", [0.04, 0.006, 0.11], [-0.13, 0.034, 0.475], mats.orange, diary, 0.001);
 const phone = group("Phone", [2.72, 0.058, 0.09], [0, -0.25, 0]);
-box(
-  "Phone metal frame",
-  [0.31, 0.045, 0.64],
-  [0, 0, 0],
-  mats.graphite,
-  phone,
-  0.04,
-);
-box(
-  "Phone dark glass",
-  [0.29, 0.008, 0.615],
-  [0, 0.027, 0],
-  mats.black,
-  phone,
-  0.03,
-);
+panel("Phone metal frame", 0.31, 0.64, 0.041, 0.05, [0, 0, 0], mats.graphite, phone, horizontal, 0.005);
+panel("Phone dark glass", 0.298, 0.629, 0.007, 0.046, [0, 0.028, 0], mats.screen, phone, horizontal, 0);
+panel("Front camera", 0.083, 0.023, 0.002, 0.011, [0, 0.032, -0.285], mats.black, phone, horizontal, 0);
 // The standing-desk keypad (raise/lower + height display) is built at
 // runtime in components/canvas/desk/StandingDesk.jsx so its keys can work.
 
@@ -861,8 +865,11 @@ box("Lens index mark", [0.012, 0.006, 0.05], [LENS_X, LENS_Y + 0.2, 0.68], mats.
 lensPart("Lens focus ring", 0.208, 0.1, 0.825, mats.rubber);
 lensPart("Lens front barrel", 0.215, 0.12, 0.935, mats.lens);
 lensPart("Lens front accent", 0.217, 0.012, 0.99, mats.silver);
-lensPart("Lens front element", 0.19, 0.01, 0.985, mats.glass);
 lensPart("Lens hood bayonet", 0.232, 0.03, 1.005, mats.graphite);
+// A visible convex front element within the hood, proud of the bayonet.
+mesh("Lens front element", new THREE.SphereGeometry(1, 24, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+  mats.glass, [LENS_X, LENS_Y, 1.019], cameraRig, facing).scale.set(0.172, 0.025, 0.172);
+ring("Filter thread", 0.185, 0.009, [LENS_X, LENS_Y, 1.021], mats.lens, cameraRig);
 // Hood profile (radius, distance along the axis), closed so both the outer
 // shell and the inside wall render.
 const hoodProfile = [
@@ -892,6 +899,9 @@ scene.traverse((object) => {
   let geometry = object.geometry
     .clone()
     .applyMatrix4(inverse.get(owner).clone().multiply(object.matrixWorld));
+  // Only the grille needs a seam for cylindrical mapping. Other surfaces
+  // use planar runtime projections and can weld vertices across UV seams.
+  if (object.material !== nickel) geometry.deleteAttribute("uv");
   // A uniform attribute set lets parts share a draw call.
   if (geometry.index) {
     const expanded = geometry.toNonIndexed();
@@ -997,8 +1007,8 @@ doc.getRoot().listScenes()[0].addChild(bottleRoot);
 await doc.transform(unpartition());
 await doc.transform(
   dedup(),
-  prune({ keepLeaves: true }),
-  meshopt({ encoder: MeshoptEncoder, level: "medium" }),
+  prune({ keepLeaves: true, keepAttributes: true }),
+  meshopt({ encoder: MeshoptEncoder, level: "high" }),
 );
 await mkdir(destination, { recursive: true });
 await io.write(`${destination}scene.glb`, doc);
