@@ -72,6 +72,74 @@ function nickelMesh(g, width, height) {
   }
 }
 
+function cameraGrip(g, width, height, random) {
+  g.fillStyle = "#0c0d0f";
+  g.fillRect(0, 0, width, height);
+  for (let i = 0; i < 18000; i++) {
+    const x = random() * width;
+    const y = random() * height;
+    const r = 0.7 + random() * 1.55;
+    g.beginPath();
+    g.ellipse(x, y, r, r * 0.7, random() * Math.PI, 0, 2 * Math.PI);
+    g.fillStyle = random() < 0.5 ? "#242529" : "#17191b";
+    g.fill();
+  }
+}
+
+function modeDial(g, w, h) {
+  g.fillStyle = "#121315";
+  g.fillRect(0, 0, w, h);
+  g.translate(w / 2, h / 2);
+  g.textAlign = "center";
+  g.font = "bold 26px Arial";
+  for (const mark of ["M", "S", "A", "P", "AUTO", "SCN", "1", "2", "S&Q", "●"]) {
+    g.fillStyle = mark === "AUTO" ? "#91dcb4" : "#e3e5e3";
+    g.fillText(mark, 0, -82, 53);
+    g.rotate(Math.PI / 5);
+  }
+}
+
+function lensScale(g, w, h) {
+  g.fillStyle = "#202125";
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = "#e3e3df";
+  g.textAlign = "center";
+  g.font = "500 21px Arial";
+  for (const [i, text] of ["300", "200", "135", "100", "70"].entries()) {
+    const x = w * (0.26 + i * 0.086);
+    g.fillText(text, x, 27);
+    g.fillRect(x - 1, 1, 2, 6);
+  }
+  g.fillRect(w * 0.43, 38, 4, 26);
+  g.font = "bold 15px Arial";
+  g.fillText("TAMRON    70–300mm    F/4.5–6.3", w * 0.65, h - 11);
+}
+
+function focusRing(g, w, h) {
+  g.fillStyle = "#141518";
+  g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += 8) {
+    g.fillStyle = "#08090b";
+    g.fillRect(x, 0, 2, h);
+    g.fillStyle = "#343539";
+    g.fillRect(x + 2, 0, 2, h);
+  }
+}
+
+// Polar coordinates from the front element. Coating tint falls off around
+// the entrance pupil. The environment supplies the moving reflection.
+function lensCoating(g, w, h) {
+  const gradient = g.createLinearGradient(0, 0, 0, h);
+  gradient.addColorStop(0, "#04050a");
+  gradient.addColorStop(0.42, "#080b13");
+  gradient.addColorStop(0.46, "#533f56");
+  gradient.addColorStop(0.58, "#211624");
+  gradient.addColorStop(0.79, "#5a4636");
+  gradient.addColorStop(1, "#0d1119");
+  g.fillStyle = gradient;
+  g.fillRect(0, 0, w, h);
+}
+
 function makeTexture(draw, height, width = 1024) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -109,6 +177,11 @@ export function finishSurfaces(scene) {
     ["Cognac desk mat", makeTexture(leather, 392)],
     ["Etched trackpad glass", makeTexture(etchedGlass, 96, 128)],
     ["Woven nickel", makeTexture(nickelMesh, 320, 512)],
+    ["Camera leatherette", makeTexture(cameraGrip, 320, 512)],
+    ["Mode dial markings", makeTexture(modeDial, 256, 256)],
+    ["Telephoto markings", makeTexture(lensScale, 96)],
+    ["Lens grip lines", makeTexture(focusRing, 32)],
+    ["Multi-coated optic", makeTexture(lensCoating, 128, 16)],
   ]);
   const restore = [];
   scene.traverse((part) => {
@@ -120,9 +193,9 @@ export function finishSurfaces(scene) {
     const material = original.clone();
     material.map = texture;
     material.color.setScalar(original.name === "Walnut end grain" ? 0.48 : 1);
-    if (original.name === "Woven nickel") {
+    if (["Woven nickel", "Camera leatherette", "Lens grip lines"].includes(original.name)) {
       material.bumpMap = texture;
-      material.bumpScale = 0.002;
+      material.bumpScale = original.name === "Woven nickel" ? 0.002 : 0.014;
     }
     part.material = material;
     restore.push(() => {

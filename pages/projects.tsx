@@ -10,7 +10,7 @@ export default function ProjectPage() {
     <>
       <Seo
         title="Apps by Shiv Vyas | iPhone, Mac & AI Projects"
-        description="Apps and AI products by Shiv Vyas: Stillshore, Stash (Windows games on Mac), PrepBoard, Astrya, MacBook Launchpad, Neuralyzer, SATistics, WhyKnot and more."
+        description="Explore Shiv Vyas’s apps and AI projects, including Stillshore, Stash, PrepBoard, Astra, MacBook Launchpad, Neuralyzer, SATistics and WhyKnot."
         path="/projects"
         structuredData={{
           "@context": "https://schema.org",

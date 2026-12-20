@@ -294,6 +294,13 @@ export function createCameraScreen() {
     else if (ui.screen === "quick") drawQuick(g, ui, images);
     else drawMenu(g, ui);
     if (ui.toast) drawToast(g, ui.toast);
+    const sheen = g.createLinearGradient(0, 0, W * 0.78, H);
+    sheen.addColorStop(0, "rgba(190,217,250,0.12)");
+    sheen.addColorStop(0.44, "rgba(190,217,250,0.035)");
+    sheen.addColorStop(0.45, "rgba(190,217,250,0.01)");
+    sheen.addColorStop(1, "rgba(0,0,0,0.06)");
+    g.fillStyle = sheen;
+    g.fillRect(0, 0, W, H);
     if (flash > 0) {
       g.fillStyle = `rgba(255,255,255,${flash})`;
       g.fillRect(0, 0, W, H);
@@ -466,22 +473,17 @@ function sonyLogo(g, cx, cy, height, color) {
   g.restore();
 }
 
-// Front badge, left of the mount as seen from the front: the SONY wordmark up
-// top and the α6400 model name at the bottom. Plane size is CAMERA_FRONT.
+// Front badges on the magnesium top plate, with the model number on top.
 export function drawCameraFront() {
   const canvas = document.createElement("canvas");
-  canvas.width = 320;
-  canvas.height = 680;
+  canvas.width = 1120;
+  canvas.height = 612;
   const g = canvas.getContext("2d");
-  sonyLogo(g, 160, 52, 44, "#f2f2f2");
-  g.save();
-  g.translate(160, 618);
-  g.scale(0.9, 1);
+  sonyLogo(g, 392, 38, 34, "#f2f2f2");
   g.fillStyle = "#d9d9d9";
-  g.font = `600 34px ${CONDENSED}`;
+  g.font = `600 66px ${CONDENSED}`;
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText("α6400", 0, 0);
-  g.restore();
+  g.fillText("α", 1020, 64);
   return texture(canvas);
 }

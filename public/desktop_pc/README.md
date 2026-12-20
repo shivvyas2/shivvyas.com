@@ -8,7 +8,9 @@ The scene contains two differently sized monitors, an open laptop, a mechanical 
 
 `scene.glb` is a meshopt-compressed scene with no embedded textures. The left monitor shows Shiv's Manhattan photograph, the right runs Xcode with Life OS, and the laptop replays the site build. The screen textures are drawn by `components/canvas/desk/interactions/monitorScreens.js`. The walnut, stitched mat, etched glass and woven microphone grille get their finishes from `components/canvas/desk/surfaces.js`.
 
-Static parts are merged by material. The mouse, keyboard, camera, boom arm and diary have separate `Interactive_*` nodes for animation. The 68 keycaps are instanced at runtime from `components/canvas/desk/lib/keyboardLayout.mjs`. The active asset is about 405 KB and lighting is generated locally.
+Static parts are merged by material. The mouse, keyboard, camera, boom arm and diary have separate `Interactive_*` nodes for animation. The 68 keycaps are instanced at runtime from `components/canvas/desk/lib/keyboardLayout.mjs`. The active asset is about 460 KB and lighting is generated locally.
+
+The mouse shell is lofted from cross sections that also locate the button seams, thumb shelf and wheel. The camera includes the reversed telephoto hood, recessed front element, knurled dials and shutter. The markings, grip texture and optical coatings use the original material names and UVs after compression. The LCD and camera controls share their positions with `components/canvas/desk/lib/cameraContent.mjs`.
 
 ## Regenerate
 

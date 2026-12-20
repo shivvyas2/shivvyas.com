@@ -2,147 +2,70 @@
 
 /* ========== Header ========== */
 .ProjectSinglePage {
-    position: relative;
+    display: flex;
+    flex-direction: column;
     width: 100%;
-    height: 100vh;
-    height: 100svh;
-    min-height: 40rem;
-    overflow: hidden;
-    background: $textDark;
+    min-height: max(40rem, 100svh);
+    padding-top: 4.5rem;
+    background: #101010;
+    container-type: inline-size;
 
-    // Extend the image's colours through the space around its natural proportions.
-    &::before {
-        content: "";
-        position: absolute;
-        inset: -3rem;
-        pointer-events: none;
-        background: var(--cover) center / cover no-repeat;
-        filter: blur(32px) saturate(1.2) brightness(0.65);
-    }
-
-    // Keep the navigation and title readable over both the image and its backdrop.
-    &::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        z-index: 1;
-        background:
-            linear-gradient(to bottom, rgba(0, 0, 0, 0.5), transparent 8rem),
-            linear-gradient(to top, rgba(0, 0, 0, 0.7), transparent 60%);
-    }
-
-    &.blackText::after {
-        background:
-            linear-gradient(to bottom, rgba(0, 0, 0, 0.5), transparent 8rem),
-            linear-gradient(to top, rgba(255, 255, 255, 0.85), transparent 60%);
-    }
-
-    .imageWrapper {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        img {
-            display: block;
-            width: 100%;
-            height: 100%;
-            // Fit the complete image; the blurred backdrop fills any remaining space.
-            object-fit: contain;
-        }
+    > :first-child {
+        flex: 1 0 clamp(16rem, 50vw, 25rem);
     }
 
     .projectDetails {
         @include paddingArround;
-        position: absolute;
-        left: 0;
-        bottom: 0;
-        width: 100%;
-        z-index: 2;
         display: flex;
-        justify-content: space-between;
         align-items: flex-end;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 1.5rem;
+        background: linear-gradient(#101010, #000);
 
         .titleRow {
             display: flex;
             align-items: center;
-            gap: 1.5rem;
             flex-wrap: wrap;
+            gap: 1rem;
         }
 
         .logo {
-            width: 5rem;
-            height: 5rem;
+            width: clamp(3rem, 6vw, 5rem);
+            height: auto;
             border-radius: 22%;
-            object-fit: cover;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-
-            @media (max-width: 600px) {
-                width: 3.5rem;
-                height: 3.5rem;
-            }
         }
 
         h1 {
             @include font-4_5;
+            overflow-wrap: anywhere;
         }
 
         .category {
             display: flex;
             flex-wrap: wrap;
-            gap: 0.5rem;
+            gap: .5rem;
 
             h5 {
                 @include font0_7;
-                width: fit-content;
-                padding: 0.8rem 1rem;
-                background: #22222242;
-                backdrop-filter: blur(10px);
+                padding: .75rem 1rem;
+                background: #ffffff14;
                 border-radius: 5px;
-                display: inline-block;
-                overflow: hidden;
             }
-        }
-
-        @media (max-width: 600px) {
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 1rem;
         }
     }
 
-    // Dark text for covers with light backgrounds (set per project in projectsData)
-    &.blackText {
-        color: $textDark;
+    @media (max-width: 840px) {
+        min-height: 0;
+        padding-top: 5rem;
 
-        .projectDetails .category h5 {
-            background: #ffffff8c;
-        }
-    }
-
-    @media (max-width: 600px) {
-        display: flex;
-        flex-direction: column;
-        height: auto;
-        min-height: 100svh;
-        padding-top: 5.5rem;
-
-        .imageWrapper {
-            position: relative;
-            inset: auto;
-            flex: 1 0 14rem;
-            height: auto;
-
-            img {
-                position: absolute;
-                inset: 0;
-            }
-        }
+        > :first-child { flex-basis: clamp(15rem, 79vw, 30rem); }
 
         .projectDetails {
-            position: relative;
-            flex: none;
-            .titleRow { gap: 1rem; }
+            flex-direction: column;
+            align-items: flex-start;
+
+            h1 { font-size: clamp(1.85rem, 8vw, 3.2rem); }
         }
     }
 }

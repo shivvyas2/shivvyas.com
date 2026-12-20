@@ -1,7 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PerspectiveCamera, Quaternion, Vector3 } from "three";
-import { PHOTO_URL, SCREEN_ROWS, heldPose } from "./cameraProp.mjs";
+import { CAMERA_LCD, CAMERA_SHUTTER, PHOTO_URL, SCREEN_ROWS, cameraInHand, heldPose } from "./cameraProp.mjs";
+
+test("pickup keeps the shutter above the mode dial and the screen in view", () => {
+  for (const aspect of [0.85, 1, 16 / 10, 16 / 9, 21 / 9]) {
+    const viewer = new PerspectiveCamera(48, aspect, 0.1, 80);
+    viewer.position.set(0.5, 9, 1.5);
+    viewer.lookAt(0, 0, 0);
+    viewer.updateMatrixWorld();
+    const { position, quaternion } = cameraInHand(viewer);
+    const project = (x, y, z) => new Vector3(x, y, z).applyQuaternion(quaternion).add(position).project(viewer);
+    const { x, y, z } = CAMERA_SHUTTER;
+    const shutter = project(x, y, z);
+    assert.ok(shutter.y > project(-0.188, 0.439, -0.06).y + 0.05, "shutter clears the mode dial");
+    for (const dx of [-0.5, 0.5]) {
+      for (const dy of [-0.5, 0.5]) {
+        const lcd = CAMERA_LCD;
+        const p = project(lcd.x + dx * lcd.width, lcd.y + dy * lcd.height, lcd.z);
+        assert.ok(Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && Math.abs(p.z) < 1);
+      }
+    }
+  }
+});
 
 test("screen links to the photography site and says Shiv loves photography", () => {
   assert.equal(PHOTO_URL, "https://awannabephotographer.shivvyas.com");

@@ -45,13 +45,14 @@ test("scene.glb is small and exposes the interactive hierarchy", async () => {
   for (const name of ["Cognac desk mat", "Warm walnut desktop", "Walnut end grain", "Etched trackpad glass"]) {
     assert.ok(names.includes(name), `missing runtime surface ${name}`);
   }
-  const grille = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives())
-    .find((p) => p.getMaterial()?.getName() === "Woven nickel");
-  assert.ok(grille?.getAttribute("TEXCOORD_0"), "the microphone weave needs its cylindrical UVs after compression");
+  const primitives = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives());
+  for (const name of ["Woven nickel", "Mode dial markings", "Camera leatherette", "Telephoto markings", "Lens grip lines", "Multi-coated optic"]) {
+    const surface = primitives.find((p) => p.getMaterial()?.getName() === name);
+    assert.ok(surface?.getAttribute("TEXCOORD_0"), `${name} needs its UVs after compression`);
+  }
   for (const [name, vertices] of [["Monitor screens", 8], ["Laptop screen", 4], ["Laptop keyboard", 4]]) {
     assert.ok(names.includes(name), `material ${name}`);
-    const surfaces = doc.getRoot().listMeshes().flatMap((mesh) => mesh.listPrimitives())
-      .filter((primitive) => primitive.getMaterial()?.getName() === name);
+    const surfaces = primitives.filter((primitive) => primitive.getMaterial()?.getName() === name);
     assert.equal(surfaces.length, 1, `${name} must stay in one runtime texture batch`);
     assert.equal(surfaces[0].getAttribute("POSITION").getCount(), vertices, `${name} must preserve the runtime UV quads`);
   }

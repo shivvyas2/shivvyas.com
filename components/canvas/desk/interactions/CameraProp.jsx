@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal, useThree } from "@react-three/fiber";
+import { createPortal, useFrame, useThree } from "@react-three/fiber";
 import { DoubleSide, Quaternion, Vector3 } from "three";
 import { gsap } from "@/libs/gsap";
 import { dispatchDesk, useDesk } from "../useDesk";
@@ -10,7 +10,7 @@ import {
   CAMERA_LCD,
   CAMERA_SHUTTER,
   PHOTO_URL,
-  heldPose,
+  cameraInHand,
 } from "../lib/cameraProp.mjs";
 import { INITIAL_CAMERA_UI, pressCameraButton, rowAt } from "../lib/cameraUi.mjs";
 import { createCameraScreen, drawCameraFront, drawCameraLegends } from "./cameraScreen";
@@ -18,9 +18,6 @@ import { deskAudio } from "./deskAudio";
 import { useHoverLift } from "./useHoverLift";
 import HitProxy from "./HitProxy";
 
-const X_AXIS = new Vector3(1, 0, 0);
-const BODY_CENTER = new Vector3(0, 0.2, 0);
-const spin = new Quaternion();
 const parentQuat = new Quaternion();
 const local = new Vector3();
 const BACK_Z = CAMERA_BACK.labelZ - 0.002; // hit targets sit just proud of the legends
@@ -39,7 +36,7 @@ function wheelDirection(node, point, wheel) {
   return dy > 0 ? "up" : "down";
 }
 
-// Shiv's camera: click it on the desk and it flips up to face you. Its
+// Shiv's camera: click it on the desk and it lifts to face you. Its
 // buttons work: MENU, the control wheel, playback (Shiv's photos), Fn, DISP,
 // trash, the shutter, and the touch screen; OK on "Open Photos" or in
 // playback opens the photography site.
@@ -61,6 +58,7 @@ export default function CameraProp({ node }) {
   );
   const anim = useRef({ t: 0 });
   const light = useRef(null);
+  const shade = useRef(null);
 
   useEffect(
     () => () => {
@@ -108,27 +106,27 @@ export default function CameraProp({ node }) {
     setUi(state);
   };
 
+  // Recompute in the current view on demand, including after a window resize.
+  useFrame(() => {
+    const { t } = anim.current;
+    if (!node.parent || (!t && !shade.current?.visible)) return;
+    const world = cameraInHand(viewer);
+    const target = node.parent.worldToLocal(world.position);
+    const localQuat = node.parent.getWorldQuaternion(parentQuat).invert().multiply(world.quaternion);
+    node.position.lerpVectors(rest.position, target, t);
+    node.position.y += Math.sin(Math.PI * t) * 0.5;
+    node.quaternion.slerpQuaternions(rest.quaternion, localQuat, t);
+    if (light.current) light.current.intensity = t * 0.54;
+    if (shade.current) {
+      shade.current.visible = t > 0;
+      shade.current.material.opacity = 0.62 * t ** 3;
+    }
+  });
+
   useEffect(() => {
-    const a = anim.current;
-    const sync = () => {
-      const t = a.t;
-      const world = heldPose(viewer, { width: 0.72, screenShare: 0.42, pivot: BODY_CENTER });
-      const target = node.parent.worldToLocal(world.position.clone());
-      node.parent.getWorldQuaternion(parentQuat);
-      const localQuat = parentQuat.clone().invert().multiply(world.quaternion);
-      node.position.lerpVectors(rest.position, target, t);
-      node.position.y += Math.sin(Math.PI * t) * 0.5;
-      node.quaternion.slerpQuaternions(rest.quaternion, localQuat, t);
-      // One full roll on the way up/down: the "flip".
-      node.quaternion.multiply(spin.setFromAxisAngle(X_AXIS, Math.PI * 2 * t));
-      // The desk lights come from above; light the back while it is held so
-      // the buttons and dials read.
-      if (light.current) light.current.intensity = t * 0.95;
-      invalidate();
-    };
-    const tween = gsap.to(a, { t: held ? 1 : 0, duration: 0.9, ease: "power3.inOut", onUpdate: sync });
+    const tween = gsap.to(anim.current, { t: held ? 1 : 0, duration: 0.9, ease: "power3.inOut", onUpdate: invalidate });
     return () => tween.kill();
-  }, [held, node, rest, viewer, invalidate]);
+  }, [held, invalidate]);
 
   const pointer = {
     onPointerOver: (event) => {
@@ -159,6 +157,14 @@ export default function CameraProp({ node }) {
       {createPortal(
         <>
           <pointLight ref={light} position={[0.05, 0.32, -0.9]} intensity={0} distance={2.4} color="#fff4ea" />
+          {/* HitProxy measures direct mesh children. Keep the dimmer out
+              of the physical bounds when the prop lands back on the desk. */}
+          <group position={[0, 0.2, 1.05]} rotation={[0, Math.PI, 0]}>
+            <mesh ref={shade} visible={false} raycast={() => null}>
+              <planeGeometry args={[18, 8]} />
+              <meshBasicMaterial color="#080604" transparent depthWrite={false} toneMapped={false} />
+            </mesh>
+          </group>
           <mesh
             position={[0, CAMERA_BACK.height / 2, CAMERA_BACK.labelZ]}
             rotation={[0, Math.PI, 0]}

@@ -4,10 +4,10 @@ import { clamp, clampToRect } from "./deskMath.mjs";
 // footprint. The left edge widens beside the laptop, above the keyboard.
 export function mouseOnMat({ x, z }) {
   return clampToRect({ x, z }, {
-    minX: z < 0.47 ? 1.1 : 1.24,
-    maxX: 1.72,
+    minX: z < 0.47 ? 1.11 : 1.25,
+    maxX: 1.69,
     minZ: 0.24,
-    maxZ: 1.18,
+    maxZ: 1.16,
   });
 }
 

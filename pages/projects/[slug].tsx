@@ -7,7 +7,7 @@ import Button from "@/components/Button";
 import BookCallSection from "@/components/HomePage/BookCallSection";
 import MacbookMockup from "@/components/MacbookMockup";
 import Seo from "@/components/Seo";
-import { blurredCoverUrl } from "@/utils/imageUrls";
+import { ProjectPreview } from "@/components/ProjectCover";
 import { SITE_URL, breadcrumbs, isoDate, person } from "@/data/site";
 
 // Fetch the list of possible slugs for static generation
@@ -109,38 +109,26 @@ const ProjectPage = ({ project }: ProjectPageProps) => {
         }}
       />
       {/*========= Header ==========*/}
-      <header
-        className={`${styles.ProjectSinglePage} ${project.textColor === "black" ? styles.blackText : ""}`}
-        style={{ ["--cover" as string]: blurredCoverUrl(project.img) }}
-      >
-        <div className={styles.imageWrapper}>
-          <Image
-            src={project.img}
-            alt={project.title}
-            width={800}
-            height={500}
-            priority
-            sizes="100vw"
-          />
-        </div>
+      <header className={styles.ProjectSinglePage}>
+        <ProjectPreview project={project} sizes="(max-width: 840px) 80vw, 68vw" priority />
 
         {/* Project Details */}
         <div className={styles.projectDetails}>
           <div>
-          <div className={styles.titleRow}>
-            {project.logo && (
-              <Image
-                className={styles.logo}
-                src={project.logo}
-                alt={`${project.title} logo`}
-                width={96}
-                height={96}
-                sizes="96px"
-              />
-            )}
-            <h1>{project.title}</h1>
-          </div>
-          {project.downloads && <DownloadLinks downloads={project.downloads} />}
+            <div className={styles.titleRow}>
+              {project.logo && (
+                <Image
+                  className={styles.logo}
+                  src={project.logo}
+                  alt={`${project.title} logo`}
+                  width={96}
+                  height={96}
+                  sizes="96px"
+                />
+              )}
+              <h1>{project.title}</h1>
+            </div>
+            {project.downloads && <DownloadLinks downloads={project.downloads} />}
           </div>
           <div className={styles.category}>
             {project.category.map((cat, idx) => (

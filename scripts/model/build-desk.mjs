@@ -408,71 +408,110 @@ panel("Trackpad charging port", 0.056, 0.016, 0.003, 0.008,
 box("Power switch", [0.058, 0.015, 0.005], [0.26, 0, -0.312], mats.green, pad, 0.002);
 box("Switch slider", [0.035, 0.02, 0.008], [0.274, 0, -0.315], mats.silver, pad, 0.003);
 
-// Asymmetric right-handed mouse. Sweep across the palm from front to back,
-// with a flared thumb shelf on the left and separate cut lines for the buttons.
-const mouse = interactive(group("Interactive_Mouse", [1.39, 0.103, 1.02], [0, -0.12, 0]));
-const shell = material("Pearl mouse shell", "#d1cec5", 0.39, 0.08);
-const grip = material("Mouse thumb grip", "#989890", 0.78);
-function mousePoint(t, a) {
-  const length = Math.cos(t);
-  const width = Math.max(0, Math.sin(t)) ** 0.62;
-  const side = Math.cos(a);
-  const top = Math.max(0, Math.sin(a));
-  const z = length * 0.294;
-  const shelf = Math.max(0, -side) ** 5 * Math.exp(-((length + 0.03) ** 2) * 3.5);
-  const x = width * (side * (0.165 + length * 0.013) - 0.076 * shelf - 0.037 * top);
-  const y = -0.051 + width * (0.023 + (0.211 + 0.065 * length - side * 0.045) * top ** 0.69);
-  return [x, y, z];
-}
-function shellPatch(name, start, end, left, right, mat, cols = 12) {
-  const shape = new THREE.PlaneGeometry(1, 1, cols, 12);
-  const p = shape.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const t = THREE.MathUtils.clamp(THREE.MathUtils.lerp(start, end, p.getY(i) + 0.5), 0.001, Math.PI - 0.001);
-    const a = THREE.MathUtils.lerp(left, right, 0.5 - p.getX(i));
-    p.setXYZ(i, ...mousePoint(t, a));
-  }
-  shape.computeVertexNormals();
-  mesh(name, shape, mat, [0, 0, 0], mouse);
-}
+// The mouse has a low, splayed thumb ledge and a high left shoulder. Loft
+// sections from the nose (-Z) to the heel (+Z), keeping a common perimeter
+// for the foot, split buttons and the rubber return below the thumb wheel.
 const half = Math.PI / 2;
-for (const [start, end] of [[0, 1.61], [1.61, Math.PI]]) {
-  shellPatch("Thumb cradle", start, end, 2.49, Math.PI, grip, 4);
+const mouse = interactive(group("Interactive_Mouse", [1.395, 0.103, 0.998], [0, 0.245, 0]));
+const pearl = material("Pearl mouse shell", "#e4e3dd", 0.42, 0.06);
+const grip = material("Mouse soft touch", "#b5b5af", 0.76);
+const trim = material("Mouse satin trim", "#908e87", 0.34, 0.45);
+const sections = [
+  // z, left, shelf width, right, shoulder height, right drop
+  [-0.292, -0.046, 0, 0.032, 0.068, 0.01],
+  [-0.277, -0.113, 0, 0.102, 0.097, 0.036],
+  [-0.22, -0.145, 0.006, 0.134, 0.123, 0.046],
+  [-0.145, -0.15, 0.058, 0.145, 0.151, 0.052],
+  [-0.062, -0.157, 0.09, 0.152, 0.178, 0.061],
+  [0.038, -0.158, 0.095, 0.163, 0.198, 0.077],
+  [0.132, -0.162, 0.068, 0.17, 0.176, 0.072],
+  [0.216, -0.153, 0.028, 0.154, 0.115, 0.049],
+  [0.27, -0.115, 0, 0.12, 0.051, 0.021],
+  [0.293, -0.05, 0, 0.047, 0.004, 0.006],
+];
+const profiles = sections.map(([z, l, flare, r, h, drop]) => {
+  const w = r - l;
+  const undercut = flare * 0.31;
+  const roof = h + 0.052;
+  return new THREE.CatmullRomCurve3([
+    [l - flare, -0.055], [l - flare * 0.94, -0.035],
+    [l + undercut, -0.015], [l + undercut, -0.052 + roof * 0.54],
+    [l, -0.052 + roof * 0.76], [l + 0.01 * w, h - roof * 0.087],
+    [l + 0.14 * w, h - 0.004], [l + 0.32 * w, h], [l + 0.44 * w, h - 0.09 * drop],
+    [l + w * 0.72, h - drop * 0.43], [r - w * 0.047, h - drop],
+    [r, h - drop - roof * 0.19], [r + 0.004, -0.019], [r - 0.004, -0.055],
+  ].map(([x, y]) => new THREE.Vector3(x, y, z)), false, "catmullrom", 0.42);
+});
+// Sample a single continuous skin. Reuse it to place seams and highlights
+// directly on the surface, even around the sloping heel.
+const mousePath = (u) => new THREE.CatmullRomCurve3(
+  profiles.map((p) => p.getPoint(u / 13)), false, "catmullrom", 0.43,
+);
+const mousePoint = (u, v) => mousePath(u).getPoint(v);
+const skin = new THREE.PlaneGeometry(1, 1, 26, 24);
+const skinPosition = skin.attributes.position;
+for (let i = 0; i < skinPosition.count; i++) {
+  const point = mousePoint((skinPosition.getX(i) + 0.5) * 13, 0.5 - skinPosition.getY(i));
+  skinPosition.setXYZ(i, ...point.toArray());
 }
-shellPatch("Palm", 0, 1.61, 0, 2.49, shell, 14);
-shellPatch("Right click", 1.61, Math.PI, 0, half, mats.white, 9);
-shellPatch("Left click", 1.61, Math.PI, half, 2.49, mats.white, 5);
-const seam = (name, path) => {
-  const points = Array.from({ length: 17 }, (_, i) => new THREE.Vector3(...path(i / 16)));
-  mesh(name, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 18, 0.003, 5, false),
-    mats.graphite, [0, 0, 0], mouse);
-};
-seam("Button parting", u => mousePoint(1.61 + u * 1.51, half));
-seam("Palm seam", u => mousePoint(1.61, u * 2.49));
-seam("Thumb seam", u => mousePoint(u * Math.PI, 2.49));
-// Close the shell with a low graphite glide plate that follows its contour.
-const outline = new THREE.Shape();
-for (let i = 0; i <= 48; i++) {
-  const t = i / 24 * Math.PI;
-  const [x,, z] = mousePoint(i > 24 ? 2 * Math.PI - t : t, i > 24 ? Math.PI : 0);
-  if (!i) outline.moveTo(x, -z);
-  else outline.lineTo(x, -z);
+skin.computeVertexNormals();
+// Retain shared normals at the boundary of the two moulded materials.
+const indices = [[], []];
+for (let i = 0; i < skin.index.count; i += 6) {
+  const u = (i / 6) % 26;
+  const v = Math.floor(i / (26 * 6));
+  const isButton = v < 11 && u >= 10 && u < 21;
+  indices[Number(isButton)].push(...skin.index.array.slice(i, i + 6));
 }
-outline.closePath();
+for (const [index, mat] of [grip, pearl].entries()) {
+  const surface = skin.clone();
+  surface.setIndex(indices[index]);
+  mesh("Moulded shell", surface, mat, [0, 0, 0], mouse);
+}
+// Close both ends and taper the foot to follow the outline of the shell.
+for (const end of [0, 1]) {
+  const points = Array.from({ length: 27 }, (_, i) => mousePoint(i / 2, end));
+  const face = new THREE.Shape(points.map(({ x, y }) => new THREE.Vector2(x, y)));
+  const geometry = new THREE.ShapeGeometry(face);
+  if (!end) {
+    geometry.index.array.reverse();
+    geometry.computeVertexNormals();
+  }
+  mesh("Mouse end cap", geometry, end ? grip : pearl, [0, 0, points[0].z], mouse);
+}
+const edge = Array.from({ length: 25 }, (_, i) => i / 24);
+const outline = new THREE.Shape([...edge.map((t) => mousePoint(0, t)), ...edge.reverse().map((t) => mousePoint(13, t))]
+  .map(({ x, z }) => new THREE.Vector2(x, -z)));
 mesh("Glide plate", new THREE.ExtrudeGeometry(outline, {
-  depth: 0.041, bevelSize: 0.002, bevelThickness: 0.003, bevelSegments: 1,
-}), mats.graphite, [0, -0.073, 0], mouse, horizontal);
-const scroll = group("Scroll wheel", [-0.034, 0.153, -0.114], [-0.45, 0, 0], mouse);
-panel("Wheel recess", 0.06, 0.13, 0.01, 0.027, [0, 0, 0], mats.black, scroll, horizontal);
-cylinder("Scroll wheel", 0.052, 0.035, [0, -0.016, 0], mats.silver, scroll, [0, 0, half]);
-for (let i = -6; i <= 6; i++) {
-  const a = i * 0.19;
-  box("Wheel groove", [0.034, 0.002, 0.004],
-    [0, -0.016 + 0.052 * Math.cos(a), 0.052 * Math.sin(a)], mats.graphite, scroll, 0.001, [a, 0, 0]);
+  depth: 0.016, bevelSize: 0.002, bevelThickness: 0.002, bevelSegments: 1,
+}), trim, [0, -0.073, 0], mouse, horizontal);
+function mouldLine(name, path, radius, mat) {
+  const points = Array.from({ length: 17 }, (_, i) => path(i / 16));
+  mesh(name, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 16, radius, 4),
+    mat, [0, 0, 0], mouse);
 }
-for (const z of [-0.087, 0.005]) {
-  box("Thumb switch", [0.027, 0.026, 0.081], [-0.181, 0.108, z], mats.graphite, mouse, 0.012, [-0.24, 0, -0.36]);
+mouldLine("Button split", t => mousePoint(8, t * 0.458), 0.0025, mats.graphite);
+mouldLine("Heel parting", t => mousePoint(5 + 5.5 * t, 11 / 24), 0.002, trim);
+for (const u of [5, 10.5]) mouldLine("Button edge", t => mousePoint(u, t * 0.46), 0.002, trim);
+// Scalloped lines wrap around the palm and flare out over the thumb shelf.
+for (let i = 0; i < 6; i++) {
+  mouldLine("Palm fluting", t => mousePoint(1.1 + t * 4, 0.31 + i * 0.071 + t * 0.23), 0.0024, grip);
 }
+const scroll = group("Magnetic wheel", [-0.022, 0.151, -0.14], [-0.36, 0, -0.09], mouse);
+panel("Recess", 0.067, 0.144, 0.012, 0.032, [0, 0, 0], mats.graphite, scroll, horizontal, 0.003);
+cylinder("Wheel core", 0.053, 0.039, [0, -0.015, 0], mats.silver, scroll, [0, 0, half]);
+for (let i = -7; i <= 7; i++) {
+  const a = i * 0.16;
+  box("Milled wheel", [0.038, 0.0032, 0.0035],
+    [0, -0.015 + 0.053 * Math.cos(a), 0.053 * Math.sin(a)], mats.graphite, scroll, 0, [a, 0, 0]);
+}
+panel("Wheel mode selector", 0.038, 0.053, 0.009, 0.017, [-0.022, 0.184, -0.033], trim, mouse, [-1.36, 0, 0], 0.002);
+const thumb = group("Thumb controls", [-0.154, 0.09, -0.101], [-0.29, 0, -0.12], mouse);
+panel("Side channel", 0.196, 0.068, 0.029, 0.031, [0, 0.018, 0], trim, thumb, [0, -half, 0], 0.003);
+cylinder("Side roller", 0.029, 0.076, [-0.009, 0.019, -0.007], mats.silver, thumb, [half, 0, 0]);
+for (let i = -3; i <= 3; i++) ring("Thumb wheel groove", 0.029, 0.0016, [-0.009, 0.019, i * 0.01 - 0.007], mats.graphite, thumb);
+for (const z of [-0.046, 0.034])
+  panel("Thumb switch", 0.072, 0.021, 0.02, 0.01, [0.019, -0.037, z], trim, thumb, [0, -half, 0], 0.002);
 
 // Cream mug, modeled hollow rim and handle.
 const mug = group("Coffee mug", [2.12, 0.035, 0.72]);
@@ -768,121 +807,131 @@ box(
 // canvases in components/canvas/desk/interactions/cameraScreen.js; the
 // coordinates below are shared with it through lib/cameraContent.mjs.
 const cameraRig = interactive(
-  group("Interactive_Camera", [-2.86, 0.055, -0.12], [0, Math.PI / 2 - 0.32, 0]),
+  group("Interactive_Camera", [-2.86, 0.034, -0.19], [0, 1.085, 0]),
 );
-// The hood (r 0.256) is deeper than the body is tall, so a flat body would
-// sink it into the mat. Tip the nose up ~2.4 deg so the camera rests on the
-// rear of the body and the hood rim, like the real kit on a table.
+// Rest the camera on the back edge of the body and the rim of the hood.
 cameraRig.rotation.order = "YXZ";
-cameraRig.rotation.x = -0.042;
+cameraRig.rotation.x = -0.038;
 const BACK = -0.11; // rear face of the body
-const BUTTON_Z = BACK - 0.009; // buttons stand 18 mm proud (scaled)
+const BUTTON_Z = BACK - 0.009;
 const facing = [Math.PI / 2, 0, 0]; // cylinder axis along Z
-// Knurled rim: thin ribs around a dial, on the Y axis (top dials) or Z (rear wheel).
+// One continuous ridged band per dial, including the spaces between teeth.
 function knurl(name, radius, height, center, count, axis, mat) {
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2;
-    const [cx, cy, cz] = center;
-    if (axis === "y")
-      box(name, [0.007, height, 0.007], [cx + Math.cos(a) * radius, cy, cz + Math.sin(a) * radius], mat, cameraRig, 0.002, [0, -a, 0]);
-    else
-      box(name, [0.007, 0.007, height], [cx + Math.cos(a) * radius, cy + Math.sin(a) * radius, cz], mat, cameraRig, 0.002, [0, 0, a]);
+  const band = new THREE.CylinderGeometry(radius, radius, height, count * 2, 1, true);
+  const p = band.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const scale = i % (2 * count + 1) % 2 ? 1.053 : 0.991;
+    p.setXYZ(i, p.getX(i) * scale, p.getY(i), p.getZ(i) * scale);
   }
+  const geometry = band.toNonIndexed();
+  geometry.computeVertexNormals();
+  mesh(name, geometry, mat, center, cameraRig, axis === "z" ? facing : [0, 0, 0]);
 }
 
 // Body: a flat-topped rangefinder slab (no EVF hump on the a6400) with a deep
 // leather grip on the right.
-box("Camera body", [0.72, 0.4, 0.22], [0, 0.2, 0], mats.black, cameraRig, 0.03);
-box("Camera grip", [0.19, 0.4, 0.17], [-0.265, 0.2, 0.18], mats.rubber, cameraRig, 0.07);
-box("Camera thumb rest leather", [0.045, 0.22, 0.01], [-0.318, 0.215, BACK - 0.002], mats.rubber, cameraRig, 0.006);
+const leatherette = material("Camera leatherette", "#222227", 0.7);
+const satin = material("Camera magnesium", "#24262a", 0.39, 0.54);
+const control = material("Camera dial enamel", "#101115", 0.34, 0.26);
+panel("Chassis", 0.708, 0.212, 0.342, 0.031, [0, 0.178, 0], mats.black, cameraRig, horizontal, 0.004);
+panel("Base plate", 0.71, 0.214, 0.018, 0.033, [0, 0.012, 0], satin, cameraRig, horizontal, 0.003);
+panel("Magnesium top plate", 0.712, 0.213, 0.042, 0.032, [0, 0.375, 0], satin, cameraRig, horizontal, 0.004);
+panel("Leather handgrip", 0.188, 0.332, 0.362, 0.072, [-0.266, 0.186, 0.091], leatherette, cameraRig, horizontal, 0.007);
+panel("Shutter shoulder", 0.181, 0.26, 0.031, 0.066, [-0.266, 0.383, 0.132], satin, cameraRig, horizontal, 0.005);
+panel("Thumb pad", 0.107, 0.155, 0.027, 0.027, [-0.301, 0.308, -0.118], leatherette, cameraRig, [0, 0, -0.055], 0.007);
+panel("Grip return", 0.026, 0.23, 0.015, 0.011, [-0.339, 0.14, -0.107], leatherette, cameraRig, [0, 0, 0], 0.003);
+for (const side of [-1, 1]) {
+  cylinder("Strap pin", 0.018, 0.037, [0.366 * side, 0.337, 0.027], mats.silver, cameraRig, [0, 0, half]);
+  ring("Strap lug", 0.027, 0.004, [0.38 * side, 0.315, 0.027], mats.silver, cameraRig).rotation.y = half;
+  box("Strap protector", [0.017, 0.035, 0.047], [0.382 * side, 0.287, 0.026], mats.rubber, cameraRig, 0.005);
+}
+panel("Connector door", 0.146, 0.242, 0.007, 0.014, [0.359, 0.157, 0], satin, cameraRig, [0, half, 0], 0.002);
+for (const z of [-0.066, -0.042]) box("Port seam", [0.004, 0.211, 0.005], [0.363, 0.157, z], mats.black, cameraRig, 0);
 
 // Top plate: Multi Interface shoe, pop-up flash seam, rear control dial and
 // mode dial at the right edge, shutter with power collar and C1 on the grip.
-box("Camera flash housing", [0.3, 0.012, 0.16], [0.06, 0.402, -0.01], mats.graphite, cameraRig, 0.004);
+box("Camera flash housing", [0.13, 0.012, 0.162], [-0.035, 0.402, -0.01], control, cameraRig, 0.004);
+box("Shoe plinth", [0.138, 0.017, 0.16], [0.111, 0.405, -0.014], satin, cameraRig, 0.003);
 box("Camera multi interface shoe", [0.13, 0.008, 0.1], [0.105, 0.411, -0.01], mats.black, cameraRig, 0.003);
 for (const side of [-1, 1])
   box("Camera shoe rail", [0.008, 0.014, 0.1], [0.105 + side * 0.062, 0.414, -0.01], mats.silver, cameraRig, 0.002);
-cylinder("Camera rear control dial", 0.05, 0.04, [-0.196, 0.418, -0.075], mats.graphite, cameraRig);
-knurl("Camera dial knurl", 0.05, 0.034, [-0.196, 0.418, -0.075], 28, "y", mats.black);
-cylinder("Camera mode dial", 0.056, 0.05, [-0.308, 0.425, -0.045], mats.graphite, cameraRig);
-knurl("Camera dial knurl", 0.056, 0.03, [-0.308, 0.43, -0.045], 30, "y", mats.black);
-cylinder("Camera mode dial cap", 0.045, 0.006, [-0.308, 0.452, -0.045], mats.black, cameraRig);
+cylinder("Rear control dial", 0.047, 0.041, [-0.304, 0.418, -0.059], control, cameraRig);
+knurl("Dial knurl", 0.047, 0.034, [-0.304, 0.418, -0.059], 28, "y", satin);
+cylinder("Mode dial", 0.056, 0.04, [-0.188, 0.418, -0.06], satin, cameraRig);
+knurl("Mode dial knurl", 0.056, 0.035, [-0.188, 0.418, -0.06], 32, "y", control);
+const modeFace = material("Mode dial markings", "#151516", 0.58);
+mesh("Marked dial", new THREE.CircleGeometry(0.054, 32), modeFace, [-0.188, 0.439, -0.06], cameraRig, horizontal);
+box("Dial index", [0.006, 0.002, 0.016], [-0.188, 0.401, 0.008], mats.legend, cameraRig, 0);
+printing("Model number", "6400", 0.018, [0.274, 0.401, -0.04], mats.legend, cameraRig, [-half, 0, Math.PI]);
 cylinder("Camera power collar", 0.05, 0.014, [-0.27, 0.404, 0.2], mats.graphite, cameraRig);
-cylinder("Camera shutter button", 0.033, 0.026, [-0.27, 0.418, 0.2], mats.silver, cameraRig);
+cylinder("Camera shutter button", 0.034, 0.024, [-0.27, 0.418, 0.2], satin, cameraRig);
+ring("Shutter trim", 0.034, 0.002, [-0.27, 0.425, 0.2], mats.silver, cameraRig).rotation.x = half;
 cylinder("Camera C1 button", 0.02, 0.012, [-0.2, 0.406, 0.16], mats.graphite, cameraRig);
 
 // Rear: EVF in the top-left corner with its eye sensor and diopter wheel,
 // flash and MENU buttons, AF/MF-AEL lever, Fn, the control wheel, playback
 // and trash/C2, and the tilting LCD on its own slab.
-box("Camera EVF eyecup", [0.15, 0.09, 0.016], [0.278, 0.35, BACK - 0.008], mats.rubber, cameraRig, 0.02);
-box("Camera EVF glass", [0.088, 0.055, 0.004], [0.29, 0.352, BACK - 0.017], mats.screen, cameraRig, 0.006);
-box("Camera EVF eye sensor", [0.018, 0.04, 0.004], [0.226, 0.352, BACK - 0.017], mats.screen, cameraRig, 0.004);
+panel("Viewfinder housing", 0.159, 0.101, 0.048, 0.019, [0.272, 0.357, BACK - 0.017], satin, cameraRig, [0, 0, 0], 0.005);
+panel("Rubber eyecup", 0.15, 0.092, 0.019, 0.018, [0.272, 0.357, BACK - 0.045], mats.rubber, cameraRig, [0, 0, 0], 0.007);
+panel("Finder trim", 0.095, 0.062, 0.004, 0.01, [0.284, 0.357, -0.172], satin, cameraRig, [0, 0, 0], 0.002);
+panel("EVF window", 0.087, 0.054, 0.003, 0.009, [0.284, 0.357, -0.176], mats.screen, cameraRig, [0, 0, 0], 0.001);
+mesh("Ocular lens", new THREE.SphereGeometry(1, 16, 8), mats.glass, [0.284, 0.357, -0.177], cameraRig).scale.set(0.038, 0.025, 0.005);
+box("Eye sensor", [0.014, 0.041, 0.004], [0.22, 0.354, -0.171], mats.screen, cameraRig, 0.004);
 cylinder("Camera diopter dial", 0.024, 0.014, [0.162, 0.33, BACK - 0.007], mats.graphite, cameraRig, facing);
 knurl("Camera diopter knurl", 0.024, 0.012, [0.162, 0.33, BACK - 0.007], 16, "z", mats.black);
-box("Camera flash button", [0.068, 0.036, 0.018], [-0.018, 0.322, BUTTON_Z], mats.graphite, cameraRig, 0.016);
-box("Camera MENU button", [0.062, 0.034, 0.018], [-0.096, 0.322, BUTTON_Z], mats.graphite, cameraRig, 0.015);
+for (const x of [-0.018, -0.096]) {
+  panel("Control bezel", 0.068, 0.035, 0.008, 0.016, [x, 0.322, BACK - 0.004], satin, cameraRig, [0, 0, 0], 0.002);
+  panel("Rear control", 0.059, 0.027, 0.013, 0.012, [x, 0.322, BUTTON_Z], control, cameraRig, [0, 0, 0], 0.002);
+}
 cylinder("Camera AEL button", 0.03, 0.018, [-0.205, 0.328, BUTTON_Z], mats.graphite, cameraRig, facing);
 box("Camera AF/MF lever", [0.05, 0.016, 0.012], [-0.172, 0.312, BUTTON_Z - 0.002], mats.graphite, cameraRig, 0.005, [0, 0, 0.45]);
 cylinder("Camera Fn button", 0.027, 0.018, [-0.218, 0.24, BUTTON_Z], mats.graphite, cameraRig, facing);
-cylinder("Camera control wheel", 0.052, 0.016, [-0.262, 0.15, BUTTON_Z + 0.001], mats.graphite, cameraRig, facing);
-knurl("Camera wheel knurl", 0.05, 0.014, [-0.262, 0.15, BUTTON_Z], 36, "z", mats.black);
+ring("Control surround", 0.052, 0.003, [-0.262, 0.15, -0.115], satin, cameraRig);
+cylinder("Camera control wheel", 0.049, 0.016, [-0.262, 0.15, BUTTON_Z + 0.001], control, cameraRig, facing);
+knurl("Camera wheel knurl", 0.046, 0.005, [-0.262, 0.15, -0.127], 32, "z", satin);
+ring("Center button surround", 0.027, 0.002, [-0.262, 0.15, -0.128], satin, cameraRig);
 cylinder("Camera wheel center button", 0.026, 0.02, [-0.262, 0.15, BUTTON_Z - 0.002], mats.black, cameraRig, facing);
 cylinder("Camera playback button", 0.027, 0.018, [-0.218, 0.055, BUTTON_Z], mats.graphite, cameraRig, facing);
 cylinder("Camera trash button", 0.027, 0.018, [-0.295, 0.055, BUTTON_Z], mats.graphite, cameraRig, facing);
-box("Camera LCD slab", [0.516, 0.279, 0.02], [0.081, 0.149, BACK - 0.01], mats.graphite, cameraRig, 0.012);
-box("Camera LCD hinge", [0.46, 0.014, 0.014], [0.081, 0.292, BACK - 0.006], mats.black, cameraRig, 0.006);
+panel("LCD frame", 0.502, 0.277, 0.014, 0.015, [0.092, 0.147, -0.118], satin, cameraRig, [0, 0, 0], 0.003);
+panel("Display glass", 0.482, 0.266, 0.003, 0.011, [0.092, 0.147, -0.129], control, cameraRig, [0, 0, 0], 0.001);
+cylinder("LCD hinge", 0.007, 0.47, [0.092, 0.292, -0.118], control, cameraRig, [0, 0, half]);
 
 // Front: mount plate, lens release and the AF illuminator.
 box("Camera mount plate", [0.34, 0.34, 0.01], [0.06, 0.2, 0.113], mats.graphite, cameraRig, 0.02);
 cylinder("Camera lens release", 0.022, 0.012, [-0.135, 0.12, 0.115], mats.silver, cameraRig, facing);
 cylinder("Camera AF illuminator", 0.016, 0.006, [-0.12, 0.33, 0.112], mats.led, cameraRig, facing);
 
-// Lens, from the mount forward: a straight Tamron-style barrel with a silver
-// mount and accent rings, a ribbed zoom ring, an index mark, a focus ring and
-// a solid round hood with real wall thickness (an open tube read as "cut").
-const LENS_X = 0.06;
-const LENS_Y = 0.2;
-const lensPart = (name, radius, length, z, mat) =>
-  cylinder(name, radius, length, [LENS_X, LENS_Y, z], mat, cameraRig, facing);
-lensPart("Lens mount ring", 0.185, 0.04, 0.135, mats.silver);
-lensPart("Lens rear barrel", 0.19, 0.2, 0.255, mats.lens);
-lensPart("Lens brand ring", 0.192, 0.014, 0.33, mats.silver);
-lensPart("Lens zoom ring", 0.205, 0.28, 0.495, mats.rubber);
-for (let i = 0; i < 40; i++) {
-  const a = (i / 40) * Math.PI * 2;
-  box(
-    "Lens zoom grip rib",
-    [0.012, 0.012, 0.25],
-    [LENS_X + Math.cos(a) * 0.206, LENS_Y + Math.sin(a) * 0.206, 0.495],
-    mats.graphite,
-    cameraRig,
-    0.002,
-    [0, 0, a],
-  );
+// The long hood in the reference is reversed for storage: it covers most
+// of the zoom rubber and ends just ahead of the recessed filter thread.
+const lensOrigin = [0.06, 0.2, 0];
+function barrel(name, profile, mat) {
+  return mesh(name, new THREE.LatheGeometry(profile.map(([r, z]) => new THREE.Vector2(r, z)), 36),
+    mat, lensOrigin, cameraRig, facing);
 }
-lensPart("Lens mid barrel", 0.2, 0.14, 0.705, mats.lens);
-box("Lens index mark", [0.012, 0.006, 0.05], [LENS_X, LENS_Y + 0.2, 0.68], mats.legend, cameraRig, 0.002);
-lensPart("Lens focus ring", 0.208, 0.1, 0.825, mats.rubber);
-lensPart("Lens front barrel", 0.215, 0.12, 0.935, mats.lens);
-lensPart("Lens front accent", 0.217, 0.012, 0.99, mats.silver);
-lensPart("Lens hood bayonet", 0.232, 0.03, 1.005, mats.graphite);
-// A visible convex front element within the hood, proud of the bayonet.
-mesh("Lens front element", new THREE.SphereGeometry(1, 24, 6, 0, Math.PI * 2, 0, Math.PI / 2),
-  mats.glass, [LENS_X, LENS_Y, 1.019], cameraRig, facing).scale.set(0.172, 0.025, 0.172);
-ring("Filter thread", 0.185, 0.009, [LENS_X, LENS_Y, 1.021], mats.lens, cameraRig);
-// Hood profile (radius, distance along the axis), closed so both the outer
-// shell and the inside wall render.
-const hoodProfile = [
-  [0.224, 0], [0.238, 0], [0.256, 0.2], [0.256, 0.212], [0.244, 0.212], [0.224, 0.02], [0.224, 0],
-].map(([r, z]) => new THREE.Vector2(r, z));
-mesh(
-  "Lens hood",
-  new THREE.LatheGeometry(hoodProfile, 48),
-  mats.lens,
-  [LENS_X, LENS_Y, 1.0],
-  cameraRig,
-  facing,
-);
+const lensInk = material("Telephoto markings", "#28282b", 0.47, 0.24);
+const ribbed = material("Lens grip lines", "#151418", 0.72);
+const optics = material("Multi-coated optic", "#2b2233", 0.075, 0.39);
+barrel("Mount and rear shoulder", [
+  [0.162, 0.11], [0.17, 0.114], [0.17, 0.19], [0.182, 0.221], [0.19, 0.234], [0.191, 0.286],
+], mats.lens);
+barrel("Platinum band", [[0.171, 0.137], [0.173, 0.14], [0.173, 0.155], [0.171, 0.158]], mats.silver);
+barrel("Focus grip", [[0.191, 0.286], [0.197, 0.29], [0.197, 0.373], [0.191, 0.378]], ribbed);
+barrel("Focal length scale", [[0.192, 0.376], [0.197, 0.486]], lensInk);
+barrel("Zoom grip", [[0.195, 0.485], [0.202, 0.49], [0.202, 0.572], [0.195, 0.58]], ribbed);
+barrel("Reversed hood", [
+  [0.207, 0.577], [0.207, 0.554], [0.235, 0.553], [0.24, 0.558], [0.244, 0.905],
+  [0.244, 0.952], [0.241, 0.967], [0.227, 0.992], [0.223, 0.996], [0.212, 0.996],
+], control);
+barrel("Front baffles", [
+  [0.212, 0.996], [0.211, 0.968], [0.194, 0.967], [0.187, 0.959], [0.186, 0.947],
+  [0.165, 0.944], [0.157, 0.933], [0.131, 0.931], [0.124, 0.921],
+], satin);
+barrel("Front element", [[0.125, 0.92], [0.106, 0.926], [0.071, 0.934], [0.04, 0.938], [0, 0.94]], optics);
+ring("Retainer", 0.131, 0.004, [0.06, 0.2, 0.931], mats.black, cameraRig);
+ring("Filter thread", 0.204, 0.004, [0.06, 0.2, 0.974], mats.graphite, cameraRig);
+box("Hood index", [0.005, 0.005, 0.024], [-0.181, 0.2, 0.659], mats.legend, cameraRig, 0);
+box("Mount index", [0.004, 0.005, 0.02], [-0.109, 0.2, 0.174], mats.legend, cameraRig, 0);
 
 scene.updateMatrixWorld(true);
 const ownerOf = (object) => {
@@ -899,9 +948,16 @@ scene.traverse((object) => {
   let geometry = object.geometry
     .clone()
     .applyMatrix4(inverse.get(owner).clone().multiply(object.matrixWorld));
-  // Only the grille needs a seam for cylindrical mapping. Other surfaces
-  // use planar runtime projections and can weld vertices across UV seams.
-  if (object.material !== nickel) geometry.deleteAttribute("uv");
+  // Project the pebbled grain in body space, including the vertical rear grip.
+  if (object.material === leatherette) {
+    const { position: p, normal: n, uv } = geometry.attributes;
+    for (let i = 0; i < p.count; i++) {
+      const x = Math.abs(n.getX(i)) > 0.65 ? p.getZ(i) : p.getX(i);
+      uv.setXY(i, 0.59 + x * 1.55, 0.01 + p.getY(i) * 2.47);
+    }
+  } else if (![nickel, modeFace, lensInk, ribbed, optics].includes(object.material)) {
+    geometry.deleteAttribute("uv");
+  }
   // A uniform attribute set lets parts share a draw call.
   if (geometry.index) {
     const expanded = geometry.toNonIndexed();

@@ -1,7 +1,4 @@
-// /pages/project.tsx
-import Link from "next/link";
-import { blurredCoverUrl } from "@/utils/imageUrls";
-import Image from "next/image";
+import { ProjectCover } from "@/components/ProjectCover";
 import styles from "./ProjectsSection.module.scss";
 import { projects } from "@/data/projectsData";
 import { useEffect, useRef } from "react";
@@ -38,33 +35,13 @@ export default function ProjectsSection() {
     <section className={styles.ProjectsSection}>
       <div className={styles.wrapper}>
         {projects.map((project) => (
-          <Link
+          <ProjectCover
             key={project.slug}
-            href={`/projects/${project.slug}`}
-            className={`${styles.projectCard} ${project.screenshot ? styles.screenshot : project.textColor === "black" ? styles.blackText : ""}`}
+            project={project}
+            sizes="(max-width: 600px) 80vw, 38vw"
+            className={styles.projectCard}
             ref={addToRefs}
-            style={{ ["--cover" as string]: blurredCoverUrl(project.img) }}
-          >
-            <div className={styles.media}>
-              <Image
-                src={project.img}
-                alt={project.title}
-                width={500}
-                height={500}
-                sizes="(max-width: 600px) 100vw, 50vw"
-              />
-            </div>
-            <div className={styles.projectDetails}>
-              <div className={styles.title}>
-                <h3>{project.title}</h3>
-              </div>
-              <div className={styles.category}>
-                {project.category.map((cat, idx) => (
-                  <span key={idx}>{cat}</span>
-                ))}
-              </div>
-            </div>
-          </Link>
+          />
         ))}
       </div>
     </section>

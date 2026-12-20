@@ -1,13 +1,11 @@
+import { ProjectCover } from "@/components/ProjectCover";
 import { useEffect, useRef } from "react";
 import { gsap } from "@/libs/gsap";
 import { splitText } from "@/utils/textUtils";
 import styles from "./ProjectSection.module.scss";
-import Image from "next/image";
-import Link from "next/link";
 import Button from "@/components/Button";
 import Tag from "@/components/Tag";
 import { projects } from "@/data/projectsData";
-import { blurredCoverUrl } from "@/utils/imageUrls";
 
 export default function ProjectSection() {
   const cardRefs = useRef<HTMLAnchorElement[]>([]);
@@ -52,9 +50,9 @@ export default function ProjectSection() {
         }
       },
     );
-    // The stacked-card animation runs on every screen size (phones included);
-    // only reduced motion opts out.
-    media.add("(prefers-reduced-motion: no-preference)", () => {
+    // Keep the cards in normal flow when a short landscape viewport
+    // can't accommodate the stack or the visitor prefers reduced motion.
+    media.add("(min-height: 431px) and (prefers-reduced-motion: no-preference)", () => {
       // Touch scrolling is native and its scroll events are coarse; a short
       // scrub lag smooths the scale/fade instead of stepping with each event.
       const touch = window.matchMedia("(pointer: coarse)").matches;
@@ -107,37 +105,13 @@ export default function ProjectSection() {
       {/* projects wrapper */}
       <div className={styles.wrapper}>
         {projects.map((project) => (
-          <Link
+          <ProjectCover
             key={project.slug}
-            href={`/projects/${project.slug}`}
+            project={project}
+            sizes="(max-width: 840px) 80vw, 50vw"
+            className={styles.projectCard}
             ref={addToRefs}
-            className={`${styles.projectCard} ${project.screenshot ? styles.screenshot : project.textColor === "black" ? styles.blackText : ""}`}
-            style={
-              project.screenshot
-                ? { ["--cover" as string]: blurredCoverUrl(project.img) }
-                : undefined
-            }
-          >
-            <div className={styles.media}>
-              <Image
-                src={project.img}
-                width={1200}
-                height={750}
-                sizes="(max-width: 840px) 100vw, 65vw"
-                alt={`${project.title} project preview`}
-              />
-            </div>
-            <div className={styles.projectDetails}>
-              <div className={styles.title}>
-                <h3>{project.title}</h3>
-              </div>
-              <div className={styles.category}>
-                {project.category.map((cat, j) => (
-                  <span key={j}>{cat}</span>
-                ))}
-              </div>
-            </div>
-          </Link>
+          />
         ))}
       </div>
     </section>

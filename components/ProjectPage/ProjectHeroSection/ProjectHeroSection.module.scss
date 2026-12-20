@@ -12,7 +12,9 @@
         line-height: 0.8;
         text-transform: uppercase;
 
-        span {
+        // Only paint the moving text. Clipping the gradient on its parent
+        // as well leaves a second impression during the animation.
+        span[aria-hidden] > span {
             @include gradientText;
         }
 

@@ -1,17 +1,11 @@
-export type TextColor = "white" | "black";
-
 export type Project = {
   title: string;
   slug: string;
+  subtitle: string;
   category: string[];
   img: string;
-  /** Colour of the title/tags overlaid on the cover image. Pick based on the image background. */
-  textColor: TextColor;
-  /**
-   * The cover is a UI screenshot. Project cards show the whole image over a
-   * blurred copy of itself, with light text on top.
-   */
-  screenshot?: boolean;
+  /** Alternative product preview, either one landscape image or three phone screens. */
+  preview?: [string] | [string, string, string];
   logo?: string;
   gallery?: string[];
   /** Screen recording shown inside a MacBook mockup on the project page */
@@ -38,9 +32,10 @@ export const projects: Project[] = [
     // For Post
     title: "Stillshore",
     slug: "stillshore",
+    subtitle: "Generative sound for focus and sleep",
     category: ["Swift", "SwiftUI", "iOS", "watchOS", "Audio", "AI"],
     img: "/images/stillshore/cover.jpg",
-    textColor: "black",
+    preview: ["/images/stillshore/breathe.jpg", "/images/stillshore/scene.jpg", "/images/stillshore/noise.jpg"],
     logo: "/images/stillshore/logo.png",
     gallery: [
       "/images/stillshore/scene.jpg",
@@ -97,10 +92,10 @@ export const projects: Project[] = [
     // For Post
     title: "Neuralyzer",
     slug: "neuralyzer",
+    subtitle: "Disk cleanup for Mac developers",
     category: ["Swift", "SwiftUI", "macOS", "Open Source"],
     img: "/images/neuralyzer/cover.jpg",
-    textColor: "white",
-    screenshot: true,
+    preview: ["/images/neuralyzer/home-dark.jpg"],
     logo: "/images/neuralyzer/logo.png",
     gallery: [
       "/images/neuralyzer/home.jpg",
@@ -139,10 +134,9 @@ export const projects: Project[] = [
     // For Post
     title: "MacBook Launchpad",
     slug: "macbook-launchpad",
+    subtitle: "A native app launcher for macOS",
     category: ["SwiftUI", "AppKit", "Swift", "macOS", "Open Source"],
     img: "/images/launchpad/photos/cover.jpg",
-    textColor: "white",
-    screenshot: true,
     logo: "/images/launchpad/logo.png",
     gallery: [
       "/images/launchpad/photos/search.jpg",
@@ -202,10 +196,9 @@ export const projects: Project[] = [
     // For Post
     title: "Stash",
     slug: "stash",
+    subtitle: "Windows and console games on Mac",
     category: ["Swift", "SwiftUI", "macOS", "Gaming", "Open Source"],
     img: "/images/stash/library.jpg",
-    textColor: "white",
-    screenshot: true,
     logo: "/images/stash/logo.png",
     gallery: ["/images/stash/game.jpg", "/images/stash/welcome.jpg"],
 
@@ -238,10 +231,9 @@ export const projects: Project[] = [
     // For Post
     title: "PrepBoard",
     slug: "prepboard",
+    subtitle: "A personal timeline for interview prep",
     category: ["SwiftUI", "Next.js", "Claude AI", "Supabase"],
     img: "/images/prepboard/photos/cover.jpg",
-    textColor: "white",
-    screenshot: true,
     logo: "/images/prepboard/logo.png",
     gallery: [
       "/images/prepboard/photos/dashboard.jpg",
@@ -279,10 +271,10 @@ export const projects: Project[] = [
     // For Post
     title: "CinemaHUD",
     slug: "cinemahud",
+    subtitle: "A remote cinema monitor for Sony cameras",
     category: ["Swift", "SwiftUI", "Metal", "iOS", "iPadOS", "macOS"],
     img: "/images/cinemahud/cover.jpg",
-    textColor: "white",
-    screenshot: true,
+    preview: ["/images/cinemahud/ipad.jpg"],
     logo: "/images/cinemahud/logo.png",
     gallery: [
       "/images/cinemahud/iphone.jpg",
@@ -324,9 +316,9 @@ export const projects: Project[] = [
     // For Post
     title: "ELXR Creative",
     slug: "elxr",
+    subtitle: "An interactive 3D city for a creative agency",
     category: ["Next.js", "Three.js", "GSAP", "3D Web"],
     img: "/images/elxr/hero-city.jpg",
-    textColor: "white",
     video: {
       src: "/videos/elxr-demo.mp4",
       poster: "/images/elxr/poster.jpg",
@@ -357,9 +349,9 @@ export const projects: Project[] = [
     // For Post
     title: "Life OS",
     slug: "life-os",
+    subtitle: "Daily planning, health and finances in one app",
     category: ["Swift", "iOS Development", "Supabase", "Plaid"],
     img: "/images/lifeos/v01-front.jpg",
-    textColor: "white",
     logo: "/images/lifeos/logo.png",
     gallery: [
       "/images/lifeos/v02-front.jpg",
@@ -400,9 +392,9 @@ export const projects: Project[] = [
     // For Post
     title: "Astra",
     slug: "astra",
+    subtitle: "Personal astrology from birth charts",
     category: ["Next.js", "iOS Development", "Claude AI", "Supabase"],
     img: "/images/Astra.png",
-    textColor: "white",
 
     // Sticky
     owner: "Shiv Vyas",
@@ -429,10 +421,9 @@ export const projects: Project[] = [
     // For Post
     title: "SATistics",
     slug: "satistics",
+    subtitle: "Arcade games for SAT and GRE practice",
     category: ["Next.js", "Three.js", "FastAPI", "Claude AI"],
     img: "/images/SATistics.png",
-    textColor: "black",
-    screenshot: true,
 
     // Sticky
     owner: "Shiv Vyas",
@@ -459,10 +450,9 @@ export const projects: Project[] = [
     // For Post
     title: "WhyKnot",
     slug: "whyknot",
+    subtitle: "Location insights for restaurants",
     category: ["Next.js", "Supabase", "Data Visualization", "Fintech API"],
     img: "/images/WhyKnot.png",
-    textColor: "black",
-    screenshot: true,
 
     // Sticky
     owner: "Shiv Vyas",
@@ -489,10 +479,9 @@ export const projects: Project[] = [
     // For Post
     title: "Contextual Intelligence",
     slug: "contextual-intelligence",
+    subtitle: "An AI planning assistant in iMessage",
     category: ["AI Agents", "Python", "LangGraph", "iOS Development"],
     img: "/images/Luna.png",
-    textColor: "black",
-    screenshot: true,
 
     // Sticky
     owner: "Shiv Vyas",
@@ -519,10 +508,9 @@ export const projects: Project[] = [
     // For Post
     title: "Trashee",
     slug: "trashee",
+    subtitle: "Smart bins and recycling rewards in India",
     category: ["React Native", "Next.js", "IoT", "Supabase"],
     img: "/images/Trashee.png",
-    textColor: "white",
-    screenshot: true,
 
     // Sticky
     owner: "Shiv Vyas",
@@ -549,10 +537,9 @@ export const projects: Project[] = [
     // For Post
     title: "Inhale",
     slug: "inhale",
+    subtitle: "Guided breathing and meditation",
     category: [ "React Development","iOS Development", "Android Development","Clerk"],
     img: "/images/Inhale.png",
-    textColor: "black",
-    screenshot: true,
 
     // Sticky
     owner: "Shiv Vyas",
@@ -579,9 +566,9 @@ export const projects: Project[] = [
     // For Post
     title: "AuraMax",
     slug: "aura-max",
+    subtitle: "Community investing in local businesses",
     category: [ "React Development","iOS Development", "Android Development","Clerk"],
     img: "/images/AuraMaxS3.png",
-    textColor: "black",
 
     // Sticky
     owner: "Shiv Vyas",
@@ -608,10 +595,9 @@ export const projects: Project[] = [
     // For Post
     title: "Ghor Kalyug",
     slug: "ghor-kalyug",
+    subtitle: "Personalized quizzes for students",
     category: ["Node.js", "React Development", "Backend Development", "Google Cloud Platform"],
     img: "/images/project2_1.jpeg",
-    textColor: "white",
-    screenshot: true,
 
     // Sticky
     owner: "Shiv Vyas",
@@ -638,10 +624,9 @@ export const projects: Project[] = [
     // For Post
     title: "FuteurCredX",
     slug: "futeur-ai",
+    subtitle: "A business funding marketplace",
     category: ["React Development", "UIUX Design", "Branding", "Fintech"],
     img: "/images/FuteurCredX.png",
-    textColor: "white",
-    screenshot: true,
 
     // Sticky
     owner: "FuteurCredX (formerly Futeur AI)",
@@ -668,10 +653,9 @@ export const projects: Project[] = [
     // For Post
     title: "FuteurCred",
     slug: "futeur-cred",
+    subtitle: "Business intelligence for small companies",
     category: ["React-Native", "Swift", "Android"],
     img: "/images/project3_1.png",
-    textColor: "black",
-    screenshot: true,
 
     // Sticky
     owner: "Futeur AI",
@@ -698,9 +682,9 @@ export const projects: Project[] = [
     // For Post
     title: "CalmPulse",
     slug: "calmpulse",
+    subtitle: "Guided breathing exercises for Android",
     category: ["Android", "UIUX Design", "Firebase"],
     img: "/images/project4_1.png",
-    textColor: "black",
 
     // Sticky
     owner: "Shiv Vyas",
@@ -728,9 +712,9 @@ export const projects: Project[] = [
     // For Post
     title: "Finance Tracker",
     slug: "finance-tracker",
+    subtitle: "Personal budgeting and expense tracking",
     category: ["Swift", "iOS Development", "Firebase"],
     img: "/images/project5_1.jpeg",
-    textColor: "black",
 
     // Sticky
     owner: "Shiv Vyas",
