@@ -66,7 +66,7 @@ type ProjectPageProps = {
 };
 
 const ProjectPage = ({ project }: ProjectPageProps) => {
-  const showFullGalleryImages = project.slug === "macbook-launchpad";
+  const showFullGalleryImages = ["macbook-launchpad", "stillshore"].includes(project.slug);
 
   return (
     <>

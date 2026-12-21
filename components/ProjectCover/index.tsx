@@ -14,7 +14,7 @@ type PreviewProps = {
 // All three layouts use the same art and product imagery. Keep the art
 // decorative so a screen reader hears just the project name and description.
 export function ProjectPreview({ project, sizes, priority = false }: PreviewProps) {
-  const { slug, img, preview } = project;
+  const { slug, img, preview, framedPreview } = project;
   const screens = preview ?? [img];
   const portrait = screens.length > 1;
   return (
@@ -27,7 +27,7 @@ export function ProjectPreview({ project, sizes, priority = false }: PreviewProp
         height={810}
         unoptimized
       />
-      <div className={`${styles.preview} ${portrait ? styles.phones : ""}`}>
+      <div className={`${styles.preview} ${portrait ? styles.phones : ""} ${framedPreview ? styles.framed : ""}`}>
         {screens.map((src, index) => (
           <Image
             key={src}

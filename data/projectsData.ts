@@ -6,6 +6,8 @@ export type Project = {
   img: string;
   /** Alternative product preview, either one landscape image or three phone screens. */
   preview?: [string] | [string, string, string];
+  /** Preview images already include a realistic phone frame, so the card draws none. */
+  framedPreview?: boolean;
   logo?: string;
   gallery?: string[];
   /** Screen recording shown inside a MacBook mockup on the project page */
@@ -35,13 +37,10 @@ export const projects: Project[] = [
     subtitle: "Generative sound for focus and sleep",
     category: ["Swift", "SwiftUI", "iOS", "watchOS", "Audio", "AI"],
     img: "/images/stillshore/cover.jpg",
-    preview: ["/images/stillshore/breathe.jpg", "/images/stillshore/scene.jpg", "/images/stillshore/noise.jpg"],
+    preview: ["/images/stillshore/phone-breathe.webp", "/images/stillshore/phone-scene.webp", "/images/stillshore/phone-noise.webp"],
+    framedPreview: true,
     logo: "/images/stillshore/logo.png",
-    gallery: [
-      "/images/stillshore/scene.jpg",
-      "/images/stillshore/breathe.jpg",
-      "/images/stillshore/noise.jpg",
-    ],
+    gallery: ["/images/stillshore/phones.webp"],
 
     // Sticky
     owner: "Shiv Vyas",
