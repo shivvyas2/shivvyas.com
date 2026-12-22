@@ -42,6 +42,9 @@
   overflow: hidden;
 }
 
+// Only used in 3D: parts of the picture that float in front of it.
+.layers { display: none; }
+
 // Only used in 3D: the shadow stays on the card while the screens lift off it.
 .shadow { display: none; }
 
@@ -152,6 +155,28 @@
   .art { inset: -70% -50%; width: 200%; height: 240%; }
   // The middle phone is nearest, so it has to cover its neighbours.
   .phones img:nth-child(2) { position: relative; z-index: 1; }
+
+  // Swap the flat picture for its layers, which cover exactly the same area.
+  .preview:has(.layers) > img { visibility: hidden; }
+  .layers {
+    position: absolute;
+    display: block;
+    width: 100%;
+    max-height: 100%;
+    aspect-ratio: 8 / 5;
+
+    > img { width: 100%; height: 100%; max-height: none; }
+  }
+  .pop {
+    position: absolute;
+    // Orange sides stepping back, then a soft shadow on the screen behind.
+    filter:
+      drop-shadow(calc(var(--side-x, 0px) * .35) calc(var(--side-y, 0px) * .35) 0 #a8481a)
+      drop-shadow(calc(var(--side-x, 0px) * .65) calc(var(--side-y, 0px) * .65) 0 #7d3310)
+      drop-shadow(0 14px 14px #0006);
+
+    img { width: 100%; height: 100%; max-width: none; max-height: none; border-radius: 0; box-shadow: none; }
+  }
 
   .shadow {
     display: block;

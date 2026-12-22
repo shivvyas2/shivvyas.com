@@ -47,19 +47,27 @@ export default function DepthLayers() {
       layer.style.setProperty("--side-x", `${((back.x - x) / scale).toFixed(2)}px`);
       layer.style.setProperty("--side-y", `${((back.y - y) / scale).toFixed(2)}px`);
     };
+    // Watch each layer's parent, which stays put. A layer watched directly can
+    // slide itself off screen, stop being updated, and never come back.
+    const byParent = new Map<Element, (HTMLElement | SVGElement)[]>();
+    layers.forEach((layer) => {
+      const parent = layer.parentElement ?? layer;
+      byParent.set(parent, [...(byParent.get(parent) ?? []), layer]);
+    });
     const observer = new IntersectionObserver(
       (entries) => {
         for (const { target, isIntersecting } of entries) {
-          const layer = target as HTMLElement | SVGElement;
-          if (isIntersecting) {
-            visible.add(layer);
-            place(layer, getEye());
-          } else visible.delete(layer);
+          for (const layer of byParent.get(target) ?? []) {
+            if (isIntersecting) {
+              visible.add(layer);
+              place(layer, getEye());
+            } else visible.delete(layer);
+          }
         }
       },
       { rootMargin: "25%" },
     );
-    layers.forEach((layer) => observer.observe(layer));
+    byParent.forEach((_, parent) => observer.observe(parent));
     const stop = onEye((eye) => visible.forEach((layer) => place(layer, eye)));
     return () => {
       stop();

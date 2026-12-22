@@ -52,11 +52,14 @@ quad('colside',[(-4.7,FLOOR,-1.0),(-4.7,FLOOR,WALL),(-4.7,CEIL,WALL),(-4.7,CEIL,
 quad('colface',[(-7.0,FLOOR,-1.0),(-4.7,FLOOR,-1.0),(-4.7,CEIL,-1.0),(-7.0,CEIL,-1.0)],paint,'wall')
 quad('recside',[(-7.0,FLOOR,WALL),(-7.0,FLOOR,-1.0),(-7.0,CEIL,-1.0),(-7.0,CEIL,WALL)],paint,'shell')
 quad('recess',[(LEFT-.4,FLOOR,WALL),(-7.0,FLOOR,WALL),(-7.0,CEIL,WALL),(LEFT-.4,CEIL,WALL)],paint,'shell')
-# the whole left wall is glass, floor to ceiling
+# the left wall is glass from a low wall up to the ceiling
 def bar(y0,y1,z0,z1): box('frame',(LEFT-.3,y0,z0),(LEFT-.06,y1,z1),black,'shell',.02)
 for i in range(6):
     z=WALL+.07+i*(FRONT-WALL-.14)/5; bar(FLOOR,CEIL,z-.07,z+.07)
-bar(FLOOR,FLOOR+.16,WALL,FRONT); bar(CEIL-.16,CEIL,WALL,FRONT)
+SILL=FLOOR+1.3; bar(SILL,SILL+.16,WALL,FRONT); bar(CEIL-.16,CEIL,WALL,FRONT)
+# low wall and sill under the glass
+box('low',(LEFT-.32,FLOOR,WALL),(LEFT,SILL-.08,FRONT),paint,'wall'); box('sill',(LEFT-.32,SILL-.1,WALL),(LEFT+.1,SILL,FRONT),white,'shell',.025)
+box('sk4',(LEFT,FLOOR,WALL),(LEFT+.08,FLOOR+.62,FRONT),white,'shell',.03)
 # skirting
 S_=.62
 box('sk1',(-4.7,FLOOR,WALL),(RIGHT,FLOOR+S_,WALL+.09),white,'shell',.03); box('sk2',(-7,FLOOR,-1),(-4.62,FLOOR+S_,-.91),white,'shell',.03); box('sk3',(-4.7,FLOOR,WALL),(-4.61,FLOOR+S_,-.91),white,'shell'); box('sk5',(RIGHT-.09,FLOOR,WALL),(RIGHT,FLOOR+S_,FRONT),white,'shell',.03)
@@ -82,26 +85,42 @@ for i in range(3):
 random.seed(4); shelf=json.load(open(HERE+'/books.json')); books=[b for b in shelf if not b.get('cover')]; LONG,ROW=1.4,.5; SW,SH=3*LONG,math.ceil(len(books)/3)*ROW
 ink=mat('Spines',(1,1,1),.6); n=ink.node_tree; t=n.nodes.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(OUT+'/spines.png'); u=n.nodes.new('ShaderNodeUVMap'); u.uv_map='print'
 n.links.new(u.outputs[0],t.inputs[0]); n.links.new(t.outputs[0],n.nodes['Principled BSDF'].inputs['Base Color'])
-pages=mat('Pages',(.62,.54,.40),.9); at={}
+at={}
+def worn(m,scale,amount,bump,stretch=(1,1,1)):      # uneven colour and a rough surface, over whatever colour the material has
+    n=m.node_tree; b=n.nodes['Principled BSDF']; c=n.nodes.new('ShaderNodeNewGeometry'); p=n.nodes.new('ShaderNodeMapping'); p.inputs['Scale'].default_value=stretch; t=n.nodes.new('ShaderNodeTexNoise'); t.inputs['Scale'].default_value=scale; t.inputs['Detail'].default_value=6
+    r=n.nodes.new('ShaderNodeMapRange'); r.inputs['From Min'].default_value=.3; r.inputs['From Max'].default_value=.7; r.inputs['To Min'].default_value=1-amount; r.inputs['To Max'].default_value=1+amount*.6
+    x=n.nodes.new('ShaderNodeVectorMath'); x.operation='SCALE'; i=b.inputs['Base Color']; L=n.links.new
+    if i.is_linked: L(i.links[0].from_socket,x.inputs[0])
+    else: x.inputs[0].default_value=tuple(i.default_value)[:3]
+    u=n.nodes.new('ShaderNodeBump'); u.inputs['Strength'].default_value=bump; u.inputs['Distance'].default_value=.02
+    L(c.outputs['Position'],p.inputs[0]); L(p.outputs[0],t.inputs['Vector']); L(t.outputs['Fac'],r.inputs['Value']); L(r.outputs['Result'],x.inputs['Scale']); L(x.outputs[0],i); L(t.outputs['Fac'],u.inputs['Height']); L(u.outputs['Normal'],b.inputs['Normal'])
+worn(ink,26,.16,.5)
+pages=mat('Pages',(.66,.57,.42),.9); worn(pages,7,.45,.6,(.15,.15,9))      # stretched thin across the block: sheets of paper
 lin=lambda h: tuple((int(h[i:i+2],16)/255)**2.2 for i in (1,3,5))
 for bk in shelf:
     c=tuple(bk['cell']); w,h=bk['w'],bk['h']; z=at.get(c,Z0+(2-c[0])*CW-.12); at[c]=z-w-.012      # left to right as you face the shelf
     y=Y0+c[1]*CH+.02; f=XF-.16-random.uniform(0,.07); b=f-random.uniform(.8,.92); 
     if bk.get('cover'):      # stands at the front, leaning back a little, real cover facing out
-        art=mat('Art',(1,1,1),.55); n=art.node_tree; t=n.nodes.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(HERE+'/covers/'+bk['cover']); u=n.nodes.new('ShaderNodeUVMap'); u.uv_map='print'
-        n.links.new(u.outputs[0],t.inputs[0]); n.links.new(t.outputs[0],n.nodes['Principled BSDF'].inputs['Base Color'])
+        art=mat('Art',(1,1,1),.65); n=art.node_tree; t=n.nodes.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(HERE+'/covers/'+bk['cover']); u=n.nodes.new('ShaderNodeUVMap'); u.uv_map='print'
+        n.links.new(u.outputs[0],t.inputs[0]); n.links.new(t.outputs[0],n.nodes['Principled BSDF'].inputs['Base Color']); worn(art,18,.12,.35)
         f=XF-.12; tip=.13; P=lambda x,yy,zz: (x-tip*yy/h,y+yy,zz)
         o=quad('front',[P(f,0,z),P(f,0,z-w),P(f,h,z-w),P(f,h,z)],art,'spines'); uv=o.data.uv_layers.new(name='print')
         for l,q in enumerate([(0,0),(1,0),(1,1),(0,1)]): uv.data[l].uv=q
         th=.16; quad('pg',[P(f-th,h,z),P(f,h,z),P(f,h,z-w),P(f-th,h,z-w)],pages,'props')
         for zz in (z,z-w): quad('pg',[P(f-th,0,zz),P(f,0,zz),P(f,h,zz),P(f-th,h,zz)],pages,'props')
         quad('bkc',[P(f-th,0,z),P(f-th,h,z),P(f-th,h,z-w),P(f-th,0,z-w)],pages,'props'); continue
-    k=books.index(bk); cover=mat('Cover',lin(bk['bg']),.6)
+    k=books.index(bk); cover=mat('Cover',lin(bk['bg']),.75); worn(cover,14,.35,.6)
     box('pages',(b+.03,y+.02,z-w+.025),(f-.02,y+h-.03,z-.025),pages,'props')
     box('cv',(b,y,z-.022),(f,y+h,z),cover,'props'); box('cv',(b,y,z-w),(f,y+h,z-w+.022),cover,'props'); box('cv',(f-.03,y,z-w),(f,y+h,z),cover,'props')
-    o=quad('spine',[(f+.004,y,z),(f+.004,y,z-w),(f+.004,y+h,z-w),(f+.004,y+h,z)],ink,'spines')
+    # rounded spine: a strip of facets bulging towards you, with a cap on top
+    N_=10; bow=min(.075,w*.2); arc=[(f+.004+bow*math.sin(math.pi*q/N_)**.8,z-w*q/N_) for q in range(N_+1)]
+    me=bpy.data.meshes.new('spine'); me.from_pydata([V(x,y+e,zz) for e in (0,h) for x,zz in arc],[],[(q,q+1,q+N_+2,q+N_+1) for q in range(N_)]); o=bpy.data.objects.new('spine',me); sc.collection.objects.link(o); me.materials.append(ink); groups['spines'].append(o)
+    for p in me.polygons: p.use_smooth=True
+    me=bpy.data.meshes.new('cap'); me.from_pydata([V(x,y+h,zz) for x,zz in arc],[],[tuple(range(N_+1))]); c_=bpy.data.objects.new('cap',me); sc.collection.objects.link(c_); me.materials.append(cover); groups['props'].append(c_)
     u0,v1=(k%3)*LONG/SW,1-(k//3)*ROW/SH; du,dv=h/SW,w/SH; uv=o.data.uv_layers.new(name='print')
-    for l,q in enumerate([(u0+du,v1-dv),(u0+du,v1),(u0,v1),(u0,v1-dv)]): uv.data[l].uv=q
+    for q in range(N_):
+        lo,hi=v1-dv+dv*q/N_,v1-dv+dv*(q+1)/N_
+        for l,t_ in enumerate([(u0+du,lo),(u0+du,hi),(u0,hi),(u0,lo)]): uv.data[q*4+l].uv=t_
 # --- the real desk, for its shadows and the light it bounces
 bpy.ops.import_scene.gltf(filepath=OUT+'/desk.glb'); desk=list(bpy.context.selected_objects)
 for x in (-2.77,2.77):

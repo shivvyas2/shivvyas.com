@@ -8,6 +8,11 @@ export type Project = {
   preview?: [string] | [string, string, string];
   /** Preview images already include a realistic phone frame, so the card draws none. */
   framedPreview?: boolean;
+  /**
+   * 3D mode only: parts of `img` that float in front of it. `behind` is the same
+   * picture without them; positions are percentages of the picture.
+   */
+  layers?: { behind: string; pops: { src: string; x: number; y: number; w: number; h: number; depth: number }[] };
   logo?: string;
   gallery?: string[];
   /** Screen recording shown inside a MacBook mockup on the project page */
@@ -233,6 +238,14 @@ export const projects: Project[] = [
     subtitle: "A personal timeline for interview prep",
     category: ["SwiftUI", "Next.js", "Claude AI", "Supabase"],
     img: "/images/prepboard/photos/cover.jpg",
+    layers: {
+      behind: "/images/prepboard/layers/screen.webp",
+      pops: [
+        { src: "/images/prepboard/layers/days.webp", x: 12.07, y: 52.37, w: 8.59, h: 13.88, depth: 540 },
+        { src: "/images/prepboard/layers/hours.webp", x: 22.72, y: 49.44, w: 9.34, h: 15.03, depth: 610 },
+        { src: "/images/prepboard/layers/min.webp", x: 34.13, y: 53.16, w: 8.53, h: 13.75, depth: 575 },
+      ],
+    },
     logo: "/images/prepboard/logo.png",
     gallery: [
       "/images/prepboard/photos/dashboard.jpg",

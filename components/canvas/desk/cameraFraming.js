@@ -61,7 +61,8 @@ export function getPose(mode, { bounds, size, isMobile, diaryAnchor, focus, hero
   if (mode === "desk" || mode === "camera") {
     return fit({
       center: DESK_CENTER.clone(),
-      direction: new Vector3(0.08, 1, 0.11).normalize(),
+      // Leaning over the desk rather than straight above it, so things keep their height.
+      direction: new Vector3(0.06, 1, aspect < 0.8 ? 0.11 : 0.4).normalize(),
       corners: [
         ...boxCorners(
           new Vector3(DESK_MIN.x, -0.04, DESK_MIN.z),
@@ -72,10 +73,10 @@ export function getPose(mode, { bounds, size, isMobile, diaryAnchor, focus, hero
       ],
       fov: isMobile ? 54 : 48,
       aspect,
-      framing: 1.1,
+      framing: aspect < 0.8 ? 1.1 : 1.16,
       // Portrait phones turn the long desk vertical so it fills the screen.
       up: aspect < 0.8 ? PORTRAIT_UP : DESK_UP,
-      drop: aspect < 0.8 ? 0 : 0.067,
+      drop: aspect < 0.8 ? 0 : 0.085,
     });
   }
   if (mode === "diary" && diaryAnchor) {
