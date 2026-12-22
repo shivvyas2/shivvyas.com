@@ -35,9 +35,18 @@
   background: radial-gradient(ellipse 70% 72% at 50% 43%, #6c2709, #29140a 62%, transparent 95%);
 }
 
-.art {
+.backdrop {
   position: absolute;
   z-index: -1;
+  inset: 0;
+  overflow: hidden;
+}
+
+// Only used in 3D: the shadow stays on the card while the screens lift off it.
+.shadow { display: none; }
+
+.art {
+  position: absolute;
   inset: -26% -18%;
   width: 136%;
   height: 152%;
@@ -116,6 +125,39 @@
     height: auto;
     flex-shrink: 0;
     color: #ff762e;
+  }
+}
+
+// In 3D the art stays inside the card while the screens break past its edge.
+:global(html[data-view-3d]) {
+  .cover, .stage { overflow: visible; }
+  .stage, .backdrop { border-radius: 15px 15px 0 0; }
+  .caption { border-radius: 0 0 15px 15px; }
+  .caption > div { transform-origin: 0 50%; }
+  // Smaller at rest, because coming forward enlarges it again.
+  .preview { inset: 19% 15% 7%; }
+  .preview img {
+    transform-origin: 50% 88%;
+    // Solid sides: copies of the outline stepping back to the far face.
+    box-shadow:
+      calc(var(--side-x, 0px) * .1) calc(var(--side-y, 0px) * .1) 0 0 #8d8a88,
+      calc(var(--side-x, 0px) * .25) calc(var(--side-y, 0px) * .25) 0 0 #5c5958,
+      calc(var(--side-x, 0px) * .4) calc(var(--side-y, 0px) * .4) 0 0 #4a4746,
+      calc(var(--side-x, 0px) * .55) calc(var(--side-y, 0px) * .55) 0 0 #3b3837,
+      calc(var(--side-x, 0px) * .7) calc(var(--side-y, 0px) * .7) 0 0 #2f2c2b,
+      calc(var(--side-x, 0px) * .85) calc(var(--side-y, 0px) * .85) 0 0 #252221,
+      var(--side-x, 0px) var(--side-y, 0px) 0 0 #1c1a19;
+  }
+  .framed img { border-radius: 17% / 8%; filter: none; }
+  .art { inset: -70% -50%; width: 200%; height: 240%; }
+  // The middle phone is nearest, so it has to cover its neighbours.
+  .phones img:nth-child(2) { position: relative; z-index: 1; }
+
+  .shadow {
+    display: block;
+    position: absolute;
+    inset: 16% 12% 2%;
+    background: radial-gradient(closest-side, #000c, #0008 55%, transparent);
   }
 }
 

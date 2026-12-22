@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useLenis } from "@studio-freight/react-lenis";
 import { gsap } from "@/libs/gsap";
+import ViewIn3D from "@/components/depth/ViewIn3D";
 import BrandMark from "@/components/BrandMark";
 import styles from "./Nav.module.scss";
 
@@ -108,13 +109,16 @@ export default function Nav() {
         <span className={styles.bar} aria-hidden="true" />
         <span>{isDialog ? "CLOSE" : "MENU"}</span>
       </button>
-      <Link
-        href="/contact"
-        className={styles.link}
-        onClick={() => setMenuOpen(false)}
-      >
-        <span>Contact</span>
-      </Link>
+      <div className={styles.actions}>
+        {!isDialog && <ViewIn3D className={`${styles.link} ${styles.view3d}`} />}
+        <Link
+          href="/contact"
+          className={styles.link}
+          onClick={() => setMenuOpen(false)}
+        >
+          <span>Contact</span>
+        </Link>
+      </div>
     </nav>
   );
 

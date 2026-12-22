@@ -19,18 +19,24 @@ export function ProjectPreview({ project, sizes, priority = false }: PreviewProp
   const portrait = screens.length > 1;
   return (
     <div className={styles.stage}>
-      <Image
-        className={styles.art}
-        src={`/images/covers/${slug}.webp`}
-        alt=""
-        width={1080}
-        height={810}
-        unoptimized
-      />
+      <div className={styles.backdrop}>
+        <Image
+          className={styles.art}
+          data-depth={-900}
+          src={`/images/covers/${slug}.webp`}
+          alt=""
+          width={1080}
+          height={810}
+          unoptimized
+        />
+      </div>
+      <span className={styles.shadow} data-depth={40} aria-hidden="true" />
       <div className={`${styles.preview} ${portrait ? styles.phones : ""} ${framedPreview ? styles.framed : ""}`}>
         {screens.map((src, index) => (
           <Image
             key={src}
+            data-depth={portrait ? (index === 1 ? 560 : 430) : 460}
+            data-thickness={portrait ? 42 : 34}
             src={src}
             alt={priority && index === 0 ? `${project.title} preview — ${project.subtitle}` : ""}
             width={portrait ? 430 : 1500}
@@ -57,11 +63,11 @@ export const ProjectCover = forwardRef<HTMLAnchorElement, CoverProps>(
       >
         <ProjectPreview project={project} sizes={sizes} />
         <div className={styles.caption}>
-          <div>
+          <div data-depth={110}>
             <h3>{project.title}</h3>
             <p>{project.subtitle}</p>
           </div>
-          <ArrowUpRight aria-hidden="true" strokeWidth={1.5} />
+          <ArrowUpRight data-depth={170} aria-hidden="true" strokeWidth={1.5} />
         </div>
       </Link>
     );

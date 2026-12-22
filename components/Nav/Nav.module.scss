@@ -27,6 +27,28 @@
     }
   }
 
+  .actions {
+    display: flex;
+    align-items: baseline;
+    gap: 1.5rem;
+  }
+
+  // Looks exactly like Contact (.link); this only resets the button.
+  .view3d {
+    display: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+
+    // Matches AVAILABLE in components/depth/DepthLayers.tsx.
+    @media (min-width: 841px) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+      display: block;
+    }
+  }
+
   .menu_Toggle {
     display: flex;
     flex-direction: column;

@@ -4,6 +4,7 @@ import { Environment, Lightformer, OrbitControls, useProgress } from "@react-thr
 import DeskModel from "./DeskModel";
 import { dispatchDesk, useDesk } from "./useDesk";
 import { heroLook } from "./CameraDirector";
+import HeadRig from "./HeadRig";
 
 const DeskInteractions = lazy(() => import("./interactions"));
 const prefetchInteractions = () => import("./interactions");
@@ -89,6 +90,7 @@ export default function DeskCanvas({ onReady, onProgress, onWarm, active }) {
       style={{ touchAction: mode === "hero" ? "manipulation" : "none" }}
     >
       <Kick deps={[active, mode]} />
+      <HeadRig />
       {orbit && (
         <OrbitControls
           makeDefault

@@ -135,3 +135,9 @@ dist
 /output/brand/header-pulse/*.png
 /output/brand/precision-fold-production/*.png
 .superpowers/
+
+# Face detector engine, copied from node_modules by scripts/copy-mediapipe.mjs
+/public/mediapipe/wasm/
+
+# Blender output for the 3D room
+/scripts/model/room/work/

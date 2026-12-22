@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node ./scripts/copy-mediapipe.mjs",
     "dev": "next dev",
+    "prebuild": "node ./scripts/copy-mediapipe.mjs",
     "build": "node ./scripts/generate-sitemap.js && next build",
     "start": "next start",
     "lint": "next lint",
@@ -11,11 +13,13 @@
     "generate-brand": "node ./scripts/generate-brand-assets.js && node ./scripts/generate-social-image.js",
     "generate-desk": "node ./scripts/model/build-desk.mjs",
     "build:resume": "tectonic resume/ShivVyas_Resume.tex -o public/resume",
-    "test": "node --test \"components/canvas/desk/lib/*.test.mjs\" \"components/Loader/*.test.mjs\" \"scripts/**/*.test.mjs\""
+    "test": "node --test \"components/depth/lib/*.test.mjs\" \"components/canvas/desk/lib/*.test.mjs\" \"components/Loader/*.test.mjs\" \"scripts/**/*.test.mjs\""
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "^1.5.0",
     "@react-three/drei": "^9.120.5",
     "@react-three/fiber": "^8.17.10",
+    "@react-three/postprocessing": "^2.19.1",
     "@studio-freight/lenis": "^1.0.42",
     "@studio-freight/react-lenis": "^0.0.47",
     "framer-motion": "^11.15.0",

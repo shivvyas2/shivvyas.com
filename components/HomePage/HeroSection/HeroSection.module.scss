@@ -46,6 +46,28 @@
     }
   }
 
+  h1,
+  p {
+    transform-origin: 0 50%;
+  }
+
+  // In 3D the room fills the hero, so settle its lower edge into the page.
+  .roomShade {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.8s ease;
+    background:
+      radial-gradient(ellipse 72% 30% at 34% 20%, #000d, #000a 55%, transparent),
+      linear-gradient(to bottom, #0009, #0000 30%, #0000 80%, #080808);
+
+    :global(html[data-view-3d]) & {
+      opacity: 1;
+    }
+  }
+
   .vignette {
     position: absolute;
     inset: 0;
@@ -123,6 +145,10 @@
   }
 
   &.inDesk {
+    .roomShade {
+      opacity: 0;
+    }
+
     .text-container,
     .scrollDown {
       opacity: 0;

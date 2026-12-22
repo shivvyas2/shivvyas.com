@@ -1,3 +1,5 @@
+import DepthLayers from "@/components/depth/DepthLayers";
+import HeadCamera from "@/components/depth/HeadCamera";
 import Footer from "@/components/Footer";
 import Nav from "@/components/Nav";
 import SmoothScrolling from "@/components/SmoothScrolling";
@@ -40,6 +42,8 @@ export default function App({ Component, pageProps }: AppProps) {
       <LoadingProvider>
         <SmoothScrolling>
           <Loader />
+          <DepthLayers />
+          <HeadCamera />
           <div id="site-content">
             <a href="#main-content" className="skip-link">
               Skip to content

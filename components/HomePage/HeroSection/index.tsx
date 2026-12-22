@@ -120,11 +120,11 @@ export default function HeroSection() {
       aria-labelledby="hero-title"
     >
       <div ref={textRef} className={styles["text-container"]}>
-        <h1 id="hero-title" aria-label="Hi, I'm Shiv Vyas">
+        <h1 id="hero-title" data-depth={170} aria-label="Hi, I'm Shiv Vyas">
           Hi, I&apos;m <span>Shiv</span>
           <span className="sr-only"> Vyas</span>
         </h1>
-        <p>
+        <p data-depth={135}>
           I&apos;m a <span>Founding Engineer</span> from New York, currently building at{" "}
           <span>Contextual Intelligence</span>.
         </p>
@@ -153,6 +153,7 @@ export default function HeroSection() {
           </SceneBoundary>
         )}
       </div>
+      <div className={styles.roomShade} aria-hidden="true" />
       <div className={styles.vignette} aria-hidden="true" />
       {inDesk && (
         <button
